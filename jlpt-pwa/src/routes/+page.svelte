@@ -4,8 +4,8 @@
 	import { apiFetch } from '$lib/api/client';
 	import { goto } from '$app/navigation';
 
-	let stats = { streak: 0, accuracy: 0, due_count: 0 };
-	let loading = true;
+	let stats = $state({ streak: 0, accuracy: 0, due_count: 0 });
+	let loading = $state(true);
 
 	onMount(async () => {
 		if (!$auth.isAuthenticated) {
