@@ -38,7 +38,10 @@ func (v *VoicevoxProvider) Synthesize(ctx context.Context, req TTSRequest) (*TTS
 	queryURL := fmt.Sprintf("%s/audio_query?text=%s&speaker=%s",
 		v.baseURL, url.QueryEscape(req.Text), req.VoiceID)
 
-	httpReq, _ := http.NewRequestWithContext(ctx, "POST", queryURL, nil)
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", queryURL, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create audio_query request: %w", err)
+	}
 	queryResp, err := v.client.Do(httpReq)
 	if err != nil {
 		return nil, fmt.Errorf("audio_query failed: %w", err)
@@ -63,7 +66,10 @@ func (v *VoicevoxProvider) Synthesize(ctx context.Context, req TTSRequest) (*TTS
 	synthBody, _ := json.Marshal(queryData)
 	synthURL := fmt.Sprintf("%s/synthesis?speaker=%s", v.baseURL, req.VoiceID)
 
-	synthReq, _ := http.NewRequestWithContext(ctx, "POST", synthURL, bytes.NewReader(synthBody))
+	synthReq, err := http.NewRequestWithContext(ctx, "POST", synthURL, bytes.NewReader(synthBody))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create synthesis request: %w", err)
+	}
 	synthReq.Header.Set("Content-Type", "application/json")
 
 	synthResp, err := v.client.Do(synthReq)

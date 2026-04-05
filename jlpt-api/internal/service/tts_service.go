@@ -43,7 +43,6 @@ var voiceProfiles = map[string]map[string]string{
 
 type TTSService struct {
 	provider TTSProvider
-	baseURL  string
 }
 
 func NewTTSService(providerType string, baseURL string) (*TTSService, error) {
@@ -65,7 +64,6 @@ func NewTTSService(providerType string, baseURL string) (*TTSService, error) {
 
 	return &TTSService{
 		provider: provider,
-		baseURL:  baseURL,
 	}, nil
 }
 
@@ -79,6 +77,10 @@ func (s *TTSService) SynthesizeLine(ctx context.Context, text, voiceProfile stri
 			selectedVoice = v
 			break
 		}
+	}
+
+	if selectedVoice.ID == "" {
+		return nil, fmt.Errorf("no voice found for profile: %s", voiceProfile)
 	}
 
 	return s.provider.Synthesize(ctx, TTSRequest{
