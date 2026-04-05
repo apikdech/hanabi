@@ -2,9 +2,11 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jlpt-pwa/jlpt-api/internal/service"
 )
 
@@ -25,9 +27,8 @@ type registerRequest struct {
 }
 
 type authResponse struct {
-	AccessToken  string       `json:"access_token"`
-	RefreshToken string       `json:"refresh_token"`
-	User         userResponse `json:"user"`
+	AccessToken string       `json:"access_token"`
+	User        userResponse `json:"user"`
 }
 
 type userResponse struct {
@@ -46,6 +47,11 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 
 	user, access, refresh, err := h.authService.Register(r.Context(), req.Email, req.Password, req.DisplayName, req.JlptLevel, req.ExamDate)
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			http.Error(w, "email already exists", http.StatusConflict)
+			return
+		}
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -61,8 +67,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	})
 
 	resp := authResponse{
-		AccessToken:  access,
-		RefreshToken: refresh,
+		AccessToken: access,
 		User: userResponse{
 			ID:          user.ID.String(),
 			Email:       user.Email,
@@ -104,8 +109,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	})
 
 	resp := authResponse{
-		AccessToken:  access,
-		RefreshToken: refresh,
+		AccessToken: access,
 		User: userResponse{
 			ID:          user.ID.String(),
 			Email:       user.Email,

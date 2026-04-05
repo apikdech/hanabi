@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -34,6 +35,9 @@ func JWTAuth(jwtSecret string) func(http.Handler) http.Handler {
 			}
 
 			token, err := jwt.Parse(parts[1], func(token *jwt.Token) (interface{}, error) {
+				if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+					return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+				}
 				return []byte(jwtSecret), nil
 			})
 			if err != nil || !token.Valid {
@@ -47,10 +51,26 @@ func JWTAuth(jwtSecret string) func(http.Handler) http.Handler {
 				return
 			}
 
+			sub, ok := claims["sub"].(string)
+			if !ok {
+				http.Error(w, "invalid token claims: missing sub", http.StatusUnauthorized)
+				return
+			}
+			email, ok := claims["email"].(string)
+			if !ok {
+				http.Error(w, "invalid token claims: missing email", http.StatusUnauthorized)
+				return
+			}
+			levelFloat, ok := claims["level"].(float64)
+			if !ok {
+				http.Error(w, "invalid token claims: missing level", http.StatusUnauthorized)
+				return
+			}
+
 			userCtx := UserContext{
-				UserID:    claims["sub"].(string),
-				Email:     claims["email"].(string),
-				JlptLevel: int(claims["level"].(float64)),
+				UserID:    sub,
+				Email:     email,
+				JlptLevel: int(levelFloat),
 			}
 
 			ctx := context.WithValue(r.Context(), UserContextKey, userCtx)
