@@ -1,0 +1,41 @@
+jlpt_level,pattern,meaning_en,explanation,example_jp,example_en,notes
+4,てもいい,it's okay to,Permission to do something,写真を撮ってもいいですか。,Is it okay to take photos?,Used to ask/give permission
+4,なくてもいい,don't have to,No obligation,明日は来なくてもいいです。,You don't have to come tomorrow.,Negative permission
+4,はじめて,for the first time,Doing something first time,日本に来たのはじめてです。,It's my first time coming to Japan.,の is nominalizer
+4,あとで,after doing,Later/afterward,食べたあとで、薬を飲みます。,After eating I take medicine.,Verb in past tense + あとで
+4,ている,in progress,Continuous action,今、ご飯を食べています。,I'm eating now (in progress).,Different from habitual 食べます
+4,てある,state resulting from action,Intentional state,窓が開けてあります。,The window is open (was opened).,Focus on resulting state
+4,てしまう,do completely/regret,Completion/regret,お金を全部使ってしまいました。,I spent all the money (regret).,しまいました = past regret
+4,つもり,intend to,Intention/plan,来年、日本へ行くつもりです。,I intend to go to Japan next year.,Different from と思う
+4,かもしれない,maybe/perhaps,Uncertainty,明日は雨かもしれません。,It may rain tomorrow.,Lower certainty than でしょう
+4,すぎる,too much,Excess,この料理は辛すぎます。,This dish is too spicy.,Attach to adjective/verb stem
+4,やすい/にくい,easy/difficult to,Ease/difficulty,この本は読みやすいです。,This book is easy to read.,Attach to verb stem
+4,方がいい,it's better to,Advice/suggestion,もっと野菜を食べた方がいいですよ。,You should eat more vegetables.,Past tense for positive advice
+4,そうだ,I heard that,Reported speech,田中さんは結婚したそうです。,I heard Tanaka-san got married.,From hearsay not direct observation
+4,ようだ,it seems that,Conjecture from evidence,雨が降りそうです。,It looks like rain (clouds).,Based on visible evidence
+4,らしい,it seems/apparently,Conjecture/conformity,彼は学生らしいです。,He seems to be a student.,Can mean 'appropriate to'
+4,まま,as is/without changing,Unchanged state,靴のまま入らないでください。,Please don't enter with shoes on.,No change from previous state
+4,のに,even though,Unexpected result,せっかく来たのに、留守でした。,Even though I came all this way they weren't home.,Expresses surprise/disappointment
+4,のような/みたい,like/similar to,Similarity/appearance,鳥のように空を飛びたい。,I want to fly like a bird.,ような for nouns のように for verbs
+4,によって/による,differ depending on,Vary by,国によって習慣が違います。,Customs differ by country.,による for noun modification
+4,について,about/concerning,Topic marker,日本の文化について勉強しています。,I'm studying about Japanese culture.,Formal topic marker
+4,にとって,for/regarding,Perspective,私にとって、家族は大切です。,For me family is important.,From someone's perspective
+4,として,as/in the capacity of,Role/position,先生として働いています。,I work as a teacher.,Capacity or role
+4,一方で,on the other hand,Contrast,彼は優しい。一方で、厳しいこともある。,He's kind. On the other hand he can be strict.,Formal contrast
+4,かわりに,instead of,in place of,私が行くかわりに、彼が行きます。,He'll go instead of me.,Substitution or compensation
+4,に対して,toward/in contrast to,Direction/contrast,お客様に対して丁寧に話す。,Speak politely toward customers.,Also for contrast
+4,にわたって,throughout/over period,Throughout,3年にわたる研究,Research spanning 3 years,Time or space extent
+4,につれて,as/when/as then,Parallel change,年を取るにつれて、忘れがちになる。,As you age you tend to forget.,Two things changing together
+4,にしたがって,according to/following,Following rules,指示にしたがって作業してください。,Please work according to instructions.,Following guidance/rules
+4,に応じて,depending on,According to,能力に応じて仕事を配分する。,Distribute work depending on ability.,Proportional allocation
+4,を通じて/を通して,through/by means of,Through/throughout,友人を通じてその仕事を知った。,I learned about that job through a friend.,Means or throughout period
+4,をはじめ,starting with/including,Starting with,社長をはじめ、全員参加した。,Starting with the president everyone attended.,Listing representative first
+4,に関して,concerning/related to,Formal topic,この件に関して、お知らせします。,Concerning this matter I inform you.,Very formal
+4,をめぐって,concerning/about (disputed),Controversial topic,環境問題をめぐる議論,Debate concerning environmental issues,Often controversial
+4,をこめて,with/full of,Full of emotion,感謝をこめてプレゼントします。,I give this present full of gratitude.,Emotional content
+4,ばかりだ,only/just nothing but,Exclusivity,彼は文句を言うばかりだ。,He does nothing but complain.,Often negative connotation
+4,ばかりに,precisely because,Negative result,安いばかりに、品が悪い。,Because it's cheap the quality is bad.,Unexpected negative outcome
+4,ところだ,on the verge of,About to happen,今出かけるところです。,I'm just about to leave.,Just before action
+4,ところだった,almost did,Near miss,危うく遅刻するところだった。,I almost got late.,Close call
+4,はずだ,should/certainly,Must be the case,彼はもう来たはずだ。,He should be here already.,Confident assumption
+4,はずがない,cannot be,Impossibility,彼が嘘をつくはずがない。,He can't be lying.,Confident denial
