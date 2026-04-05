@@ -26,7 +26,7 @@ func main() {
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Timeout(60 * time.Second))
-	r.Use(appmiddleware.CORS("http://localhost:5173"))
+	r.Use(appmiddleware.CORS(cfg.CORSOrigin))
 
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ok"))
