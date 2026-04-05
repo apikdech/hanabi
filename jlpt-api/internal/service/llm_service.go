@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -276,4 +277,96 @@ streamLoop:
 	flusher.Flush()
 
 	return nil
+}
+
+// ListeningScript types for Phase 3 listening exercises
+type ListeningScript struct {
+	Setting          string           `json:"setting"`
+	Speakers         []Speaker        `json:"speakers"`
+	Lines            []Line           `json:"lines"`
+	Question         Question         `json:"question"`
+	VocabHighlights  []VocabHighlight `json:"vocab_highlights"`
+	GrammarInContext []GrammarContext `json:"grammar_in_context"`
+}
+
+type Speaker struct {
+	ID     string `json:"id"`
+	Role   string `json:"role"`
+	Gender string `json:"gender"`
+	Age    string `json:"age"`
+}
+
+type Line struct {
+	Speaker string `json:"speaker"`
+	Jp      string `json:"jp"`
+	En      string `json:"en"`
+	Notes   string `json:"notes"`
+}
+
+type Question struct {
+	Jp      string   `json:"jp"`
+	En      string   `json:"en"`
+	Options []Option `json:"options"`
+}
+
+type Option struct {
+	Text      string `json:"text"`
+	IsCorrect bool   `json:"is_correct"`
+}
+
+type VocabHighlight struct {
+	Word    string `json:"word"`
+	Reading string `json:"reading"`
+	Meaning string `json:"meaning"`
+}
+
+type GrammarContext struct {
+	Pattern     string `json:"pattern"`
+	LineIndex   int    `json:"line_index"`
+	Explanation string `json:"explanation"`
+}
+
+func (s *LLMService) GenerateListeningScript(
+	ctx context.Context,
+	params ListeningParams,
+) (*ListeningScript, error) {
+	systemPrompt := "You are an expert JLPT listening exercise creator. Generate realistic dialogues with natural Japanese."
+	userPrompt := s.prompts.GenerateListeningScript(params)
+
+	cacheKey := s.buildCacheKey("listening", userPrompt)
+
+	// Check cache
+	if cached, err := s.redis.Get(ctx, cacheKey).Result(); err == nil {
+		var script ListeningScript
+		if err := json.Unmarshal([]byte(cached), &script); err == nil {
+			return &script, nil
+		}
+	}
+
+	// Non-streaming for batch generation
+	resp, err := s.provider.Completion(ctx, anyllm.CompletionParams{
+		Model: "gpt-4o-mini", // Cheaper model for generation
+		Messages: []anyllm.Message{
+			{Role: anyllm.RoleSystem, Content: systemPrompt},
+			{Role: anyllm.RoleUser, Content: userPrompt},
+		},
+		MaxTokens:   800,
+		Temperature: 0.7,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	content := resp.Choices[0].Message.Content
+
+	// Parse JSON
+	var script ListeningScript
+	if err := json.Unmarshal([]byte(content), &script); err != nil {
+		return nil, fmt.Errorf("failed to parse script: %w", err)
+	}
+
+	// Cache for 30 days
+	s.redis.Set(ctx, cacheKey, content, 30*24*time.Hour)
+
+	return &script, nil
 }

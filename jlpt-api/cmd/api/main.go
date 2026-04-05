@@ -55,6 +55,14 @@ func main() {
 	progressHandler := handler.NewProgressHandler(redisClient)
 	dojoHandler := handler.NewDojoHandler(llmService)
 
+	// TTS Service (for listening exercises)
+	ttsService, err := service.NewTTSService("voicevox", cfg.VoicevoxBaseURL)
+	if err != nil {
+		log.Printf("warning: failed to create TTS service: %v", err)
+		ttsService = nil
+	}
+	listeningHandler := handler.NewListeningHandler(llmService, ttsService, queries)
+
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
@@ -105,6 +113,20 @@ func main() {
 			r.Use(appmiddleware.JWTAuth(cfg.JWTPrivateKey))
 			r.Get("/prompts", dojoHandler.GetGrammarPrompts)
 			r.Post("/evaluate", dojoHandler.EvaluateSentence)
+		})
+
+		// Listening routes (Phase 3)
+		r.Route("/listening", func(r chi.Router) {
+			r.Use(appmiddleware.JWTAuth(cfg.JWTPrivateKey))
+			r.Get("/exercises", listeningHandler.ListExercises)
+			r.Get("/exercises/{id}", listeningHandler.GetExercise)
+		})
+
+		r.Route("/llm", func(r chi.Router) {
+			r.Use(appmiddleware.JWTAuth(cfg.JWTPrivateKey))
+			r.Get("/explain", llmHandler.ExplainAnswer)
+			r.Post("/plan", planHandler.GeneratePlan)
+			r.Post("/listening", listeningHandler.GenerateExercise)
 		})
 	})
 

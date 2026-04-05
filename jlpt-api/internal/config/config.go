@@ -16,6 +16,7 @@ type Config struct {
 	LogLevel        string
 	CORSOrigin      string
 	AnthropicAPIKey string
+	VoicevoxBaseURL string
 }
 
 func Load() (*Config, error) {
@@ -37,13 +38,15 @@ func Load() (*Config, error) {
 	}
 
 	return &Config{
-		Port:          getEnv("PORT", "8080"),
-		DatabaseURL:   dbURL,
-		RedisURL:      getEnv("REDIS_URL", "redis://localhost:6379"),
-		JWTPrivateKey: jwtPrivateKey,
-		JWTPublicKey:  jwtPublicKey,
-		LogLevel:      getEnv("LOG_LEVEL", "info"),
-		CORSOrigin:    getEnv("CORS_ORIGIN", "http://localhost:5173"),
+		Port:            getEnv("PORT", "8080"),
+		DatabaseURL:     dbURL,
+		RedisURL:        getEnv("REDIS_URL", "redis://localhost:6379"),
+		JWTPrivateKey:   jwtPrivateKey,
+		JWTPublicKey:    jwtPublicKey,
+		LogLevel:        getEnv("LOG_LEVEL", "info"),
+		CORSOrigin:      getEnv("CORS_ORIGIN", "http://localhost:5173"),
+		AnthropicAPIKey: getEnv("ANTHROPIC_API_KEY", ""),
+		VoicevoxBaseURL: getEnv("VOICEVOX_BASE_URL", "http://localhost:50021"),
 	}, nil
 }
 

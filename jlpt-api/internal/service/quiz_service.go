@@ -84,7 +84,7 @@ func (s *QuizService) selectAdaptive(ctx context.Context, userID string, level i
 	// Find question for this item
 	return s.db.GetRandomQuestionForItem(ctx, generated.GetRandomQuestionForItemParams{
 		JlptLevel: int16(level),
-		ItemID:    int32(selected.ItemID),
+		WordID:    pgtype.Int4{Int32: int32(selected.ItemID), Valid: true},
 	})
 }
 
@@ -108,7 +108,7 @@ func (s *QuizService) selectWeakOnly(ctx context.Context, userID string, level i
 
 	return s.db.GetRandomQuestionForItem(ctx, generated.GetRandomQuestionForItemParams{
 		JlptLevel: int16(level),
-		ItemID:    int32(selected.ItemID),
+		WordID:    pgtype.Int4{Int32: int32(selected.ItemID), Valid: true},
 	})
 }
 

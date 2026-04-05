@@ -31,6 +31,21 @@ type Kanji struct {
 	Frequency   pgtype.Int4
 }
 
+type ListeningExercise struct {
+	ID             pgtype.UUID
+	JlptLevel      int16
+	TaskType       string
+	Script         []byte
+	Question       []byte
+	AudioUrl       pgtype.Text
+	LineAudioUrls  []string
+	DurationMs     pgtype.Int4
+	VocabTargets   []string
+	GrammarTargets []string
+	Reviewed       pgtype.Bool
+	CreatedAt      pgtype.Timestamptz
+}
+
 type Question struct {
 	ID         pgtype.UUID
 	JlptLevel  int16
@@ -68,6 +83,14 @@ type SrsCard struct {
 	Lapses        int32
 	State         int16
 	LastReview    pgtype.Timestamptz
+}
+
+type StudyPlan struct {
+	ID          pgtype.UUID
+	UserID      pgtype.UUID
+	Content     []byte
+	GeneratedAt pgtype.Timestamptz
+	ValidUntil  pgtype.Timestamptz
 }
 
 type User struct {

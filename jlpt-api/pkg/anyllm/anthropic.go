@@ -149,3 +149,81 @@ func (p *AnthropicProvider) CompletionStream(ctx context.Context, params Complet
 
 	return chunks, errs, done
 }
+
+// Completion implements non-streaming completion
+func (p *AnthropicProvider) Completion(ctx context.Context, params CompletionParams) (*CompletionResponse, error) {
+	// Build request body
+	reqBody := anthropicRequest{
+		Model:       params.Model,
+		Messages:    params.Messages,
+		MaxTokens:   params.MaxTokens,
+		Temperature: params.Temperature,
+		Stream:      false,
+	}
+
+	jsonBody, err := json.Marshal(reqBody)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal request: %w", err)
+	}
+
+	// Create HTTP request
+	req, err := http.NewRequestWithContext(ctx, "POST", "https://api.anthropic.com/v1/messages", strings.NewReader(string(jsonBody)))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request: %w", err)
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-API-Key", p.apiKey)
+	req.Header.Set("anthropic-version", "2023-06-01")
+
+	// Make the request
+	resp, err := p.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to make request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("API returned status %d: %s", resp.StatusCode, string(body))
+	}
+
+	// Read full response
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read response: %w", err)
+	}
+
+	// Parse the response - Anthropic returns content in a different format
+	var anthropicResp struct {
+		Content []struct {
+			Type string `json:"type"`
+			Text string `json:"text"`
+		} `json:"content"`
+	}
+	if err := json.Unmarshal(body, &anthropicResp); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal response: %w", err)
+	}
+
+	// Convert to CompletionResponse format
+	var content string
+	for _, c := range anthropicResp.Content {
+		if c.Type == "text" {
+			content = c.Text
+			break
+		}
+	}
+
+	return &CompletionResponse{
+		Choices: []struct {
+			Message Message `json:"message"`
+		}{
+			{
+				Message: Message{
+					Role:    RoleAssistant,
+					Content: content,
+				},
+			},
+		},
+	}, nil
+}

@@ -143,11 +143,6 @@ func (q *Queries) GetRandomQuestionByLevel(ctx context.Context, jlptLevel int16)
 	return i, err
 }
 
-type GetRandomQuestionForItemParams struct {
-	JlptLevel int16
-	ItemID    int32
-}
-
 const getRandomQuestionForItem = `-- name: GetRandomQuestionForItem :one
 SELECT id, jlpt_level, type, stem, options, correct_idx, word_id, kanji_id, grammar_id, source, reviewed, created_at FROM questions 
 WHERE jlpt_level = $1 AND (
@@ -157,8 +152,13 @@ ORDER BY RANDOM()
 LIMIT 1
 `
 
+type GetRandomQuestionForItemParams struct {
+	JlptLevel int16
+	WordID    pgtype.Int4
+}
+
 func (q *Queries) GetRandomQuestionForItem(ctx context.Context, arg GetRandomQuestionForItemParams) (Question, error) {
-	row := q.db.QueryRow(ctx, getRandomQuestionForItem, arg.JlptLevel, arg.ItemID)
+	row := q.db.QueryRow(ctx, getRandomQuestionForItem, arg.JlptLevel, arg.WordID)
 	var i Question
 	err := row.Scan(
 		&i.ID,

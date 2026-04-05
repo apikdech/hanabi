@@ -133,3 +133,53 @@ Return only valid JSON.`,
 		params.DailyMinutes,
 	)
 }
+
+type ListeningParams struct {
+	Level         int
+	TaskType      string
+	Setting       string
+	TargetGrammar []string
+	TargetVocab   []string
+	LineCount     int
+}
+
+func (p *PromptTemplates) GenerateListeningScript(params ListeningParams) string {
+	return fmt.Sprintf(`Generate a JLPT N%d listening exercise.
+Task type: %s
+Setting: %s
+Target grammar: %s
+Target vocabulary: %s
+
+Rules:
+- Two or three speakers with distinct roles (e.g. customer/clerk, student/teacher)
+- Natural spoken Japanese — use contractions and casual forms appropriate for the setting
+- Include 1-2 distractor details that sound plausible but aren't the answer
+- Dialogue length: %d lines (each line 5-20 words)
+- The correct answer must require understanding the FULL dialogue, not just one line
+
+Return JSON only:
+{
+  "setting": "brief scene description in English",
+  "speakers": [
+    {"id": "A", "role": "customer", "gender": "female", "age": "young_adult"}
+  ],
+  "lines": [
+    {"speaker": "A", "jp": "Japanese text", "en": "English translation", "notes": "delivery notes"}
+  ],
+  "question": {
+    "jp": "question text in Japanese",
+    "en": "question text in English",
+    "options": [
+      {"text": "option text", "is_correct": false}
+    ]
+  },
+  "vocab_highlights": [
+    {"word": "word from dialogue", "reading": "hiragana", "meaning": "English"}
+  ],
+  "grammar_in_context": [
+    {"pattern": "grammar pattern used", "line_index": 2, "explanation": "brief note"}
+  ]
+}`,
+		params.Level, params.TaskType, params.Setting,
+		params.TargetGrammar, params.TargetVocab, params.LineCount)
+}

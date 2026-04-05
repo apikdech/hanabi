@@ -26,6 +26,13 @@ type CompletionParams struct {
 	Temperature float64   `json:"temperature"`
 }
 
+// CompletionResponse represents a non-streaming completion response
+type CompletionResponse struct {
+	Choices []struct {
+		Message Message `json:"message"`
+	} `json:"choices"`
+}
+
 // Provider defines the interface for LLM providers
 type Provider interface {
 	// CompletionStream returns three channels:
@@ -33,4 +40,7 @@ type Provider interface {
 	// - errs: any errors that occur during streaming
 	// - done: closed when streaming is complete
 	CompletionStream(ctx context.Context, params CompletionParams) (chunks <-chan string, errs <-chan error, done <-chan struct{})
+
+	// Completion returns a non-streaming response
+	Completion(ctx context.Context, params CompletionParams) (*CompletionResponse, error)
 }
