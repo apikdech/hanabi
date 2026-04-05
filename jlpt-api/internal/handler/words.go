@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -18,23 +19,33 @@ func NewWordsHandler(llmService *service.LLMService) *WordsHandler {
 }
 
 func (h *WordsHandler) GetWordDeepDive(w http.ResponseWriter, r *http.Request) {
-	user, ok := middleware.GetUserFromContext(r.Context())
+	_, ok := middleware.GetUserFromContext(r.Context())
 	if !ok {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		json.NewEncoder(w).Encode(map[string]string{"error": "unauthorized"})
 		return
 	}
-	_ = user // For rate limiting in future
 
 	word := chi.URLParam(r, "word")
 	if word == "" {
-		http.Error(w, "word required", http.StatusBadRequest)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(map[string]string{"error": "word required"})
 		return
 	}
 
 	levelStr := r.URL.Query().Get("level")
 	level := 5
 	if levelStr != "" {
-		level, _ = strconv.Atoi(levelStr)
+		parsedLevel, err := strconv.Atoi(levelStr)
+		if err != nil {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			json.NewEncoder(w).Encode(map[string]string{"error": "invalid level"})
+			return
+		}
+		level = parsedLevel
 	}
 
 	if err := h.llmService.StreamWordAnalysis(r.Context(), w, word, level); err != nil {

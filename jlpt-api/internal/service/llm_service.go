@@ -113,7 +113,10 @@ func (s *LLMService) streamCachedResponse(w http.ResponseWriter, cached string) 
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 
-	flusher := w.(http.Flusher)
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		return fmt.Errorf("streaming not supported")
+	}
 
 	// Stream the cached content
 	fmt.Fprintf(w, "data: %s\n\n", cached)
@@ -148,7 +151,10 @@ func (s *LLMService) StreamWordAnalysis(
 	w.Header().Set("Connection", "keep-alive")
 
 	var buf strings.Builder
-	flusher := w.(http.Flusher)
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		return fmt.Errorf("streaming not supported")
+	}
 
 	// Stream from LLM if provider is available
 	if s.provider != nil {
@@ -181,7 +187,13 @@ func (s *LLMService) StreamWordAnalysis(
 	fmt.Fprintf(w, "event: done\ndata: [DONE]\n\n")
 	flusher.Flush()
 
-	// Cache for 30 days
-	s.redis.Set(ctx, cacheKey, buf.String(), 30*24*time.Hour)
+	// Only cache non-empty responses
+	if buf.String() != "" {
+		// Cache for 30 days
+		if err := s.redis.Set(ctx, cacheKey, buf.String(), 30*24*time.Hour); err != nil {
+			// Log cache write failure but don't fail the request
+			fmt.Printf("failed to cache LLM response: %v\n", err)
+		}
+	}
 	return nil
 }
