@@ -39,7 +39,11 @@ func TestParseItemKey(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		itemType, itemID := parseItemKey(tt.input)
+		itemType, itemID, err := parseItemKey(tt.input)
+		if err != nil {
+			t.Errorf("parseItemKey(%q) returned unexpected error: %v", tt.input, err)
+			continue
+		}
 		if itemType != tt.expectedType {
 			t.Errorf("parseItemKey(%q) type = %q, want %q", tt.input, itemType, tt.expectedType)
 		}

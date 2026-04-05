@@ -49,3 +49,62 @@ func (q *Queries) GetRandomQuestionByLevel(ctx context.Context, level int16) (*Q
 func (q *Queries) GetRandomQuestionForItem(ctx context.Context, params GetRandomQuestionForItemParams) (*Question, error) {
 	return &Question{}, nil
 }
+
+// Word represents a vocabulary word
+type Word struct {
+	ID        int32
+	JlptLevel int16
+	Word      string
+	Reading   string
+	Meaning   string
+	CreatedAt interface{}
+}
+
+// Kanji represents a kanji character
+type Kanji struct {
+	ID        int32
+	JlptLevel int16
+	Kanji     string
+	Reading   string
+	Meaning   string
+	CreatedAt interface{}
+}
+
+// GrammarPoint represents a grammar point
+type GrammarPoint struct {
+	ID        int32
+	JlptLevel int16
+	Pattern   string
+	Meaning   string
+	CreatedAt interface{}
+}
+
+// GetWordByIDParams represents parameters for GetWordByID
+type GetWordByIDParams struct {
+	ID int32
+}
+
+// GetKanjiByIDParams represents parameters for GetKanjiByID
+type GetKanjiByIDParams struct {
+	ID int32
+}
+
+// GetGrammarByIDParams represents parameters for GetGrammarByID
+type GetGrammarByIDParams struct {
+	ID int32
+}
+
+// GetWordByID retrieves a word by its ID
+func (q *Queries) GetWordByID(ctx context.Context, id int32) (*Word, error) {
+	return &Word{}, nil
+}
+
+// GetKanjiByID retrieves a kanji by its ID
+func (q *Queries) GetKanjiByID(ctx context.Context, id int32) (*Kanji, error) {
+	return &Kanji{}, nil
+}
+
+// GetGrammarByID retrieves a grammar point by its ID
+func (q *Queries) GetGrammarByID(ctx context.Context, id int32) (*GrammarPoint, error) {
+	return &GrammarPoint{}, nil
+}

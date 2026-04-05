@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"jlpt-api/internal/middleware"
 	"jlpt-api/internal/service"
@@ -45,6 +46,12 @@ func (h *SRSHandler) SubmitReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Validate item_key
+	if req.ItemKey == "" {
+		http.Error(w, "item_key is required", http.StatusBadRequest)
+		return
+	}
+
 	rating := fsrs.Rating(req.Rating)
 	if rating < fsrs.Again || rating > fsrs.Easy {
 		http.Error(w, "invalid rating", http.StatusBadRequest)
@@ -53,7 +60,11 @@ func (h *SRSHandler) SubmitReview(w http.ResponseWriter, r *http.Request) {
 
 	result, err := h.srsService.SubmitReview(r.Context(), user.ID, req.ItemKey, rating)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		if strings.Contains(err.Error(), "card not found") {
+			http.Error(w, err.Error(), http.StatusNotFound)
+		} else {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
 		return
 	}
 
@@ -95,6 +106,9 @@ func (h *SRSHandler) GetDueItems(w http.ResponseWriter, r *http.Request) {
 	limit, _ := strconv.Atoi(limitStr)
 	if limit == 0 {
 		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
 	}
 
 	items, err := h.srsService.GetDueItems(r.Context(), user.ID, limit)

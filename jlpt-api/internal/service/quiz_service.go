@@ -61,7 +61,12 @@ func (s *QuizService) selectAdaptive(ctx context.Context, userID string, level i
 			WeaknessScore: item.Score,
 		}
 		// Parse item key to get type and ID
-		wi.ItemType, wi.ItemID = parseItemKey(wi.ItemKey)
+		var parseErr error
+		wi.ItemType, wi.ItemID, parseErr = parseItemKey(wi.ItemKey)
+		if parseErr != nil {
+			// Skip malformed item keys
+			continue
+		}
 
 		switch {
 		case item.Score >= 0.6:
@@ -94,7 +99,12 @@ func (s *QuizService) selectWeakOnly(ctx context.Context, userID string, level i
 		ItemKey:       items[0].Member.(string),
 		WeaknessScore: items[0].Score,
 	}
-	selected.ItemType, selected.ItemID = parseItemKey(selected.ItemKey)
+	var parseErr error
+	selected.ItemType, selected.ItemID, parseErr = parseItemKey(selected.ItemKey)
+	if parseErr != nil {
+		// Fall back to random question if item key is malformed
+		return s.db.GetRandomQuestionByLevel(ctx, int16(level))
+	}
 
 	return s.db.GetRandomQuestionForItem(ctx, generated.GetRandomQuestionForItemParams{
 		JlptLevel: int16(level),

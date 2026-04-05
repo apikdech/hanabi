@@ -78,10 +78,13 @@ func (s *SRSService) OnAnswer(ctx context.Context, userID, itemKey string, isCor
 
 	// Update due queue
 	dueKey := fmt.Sprintf("srs:due:%s", userID)
-	s.redis.ZAdd(ctx, dueKey, redis.Z{
+	zaddResult := s.redis.ZAdd(ctx, dueKey, redis.Z{
 		Score:  float64(card.Due.Unix()),
 		Member: itemKey,
 	})
+	if zaddResult.Err != nil {
+		return fmt.Errorf("failed to update due queue: %w", zaddResult.Err)
+	}
 
 	return nil
 }
@@ -119,7 +122,10 @@ func (s *SRSService) loadCard(ctx context.Context, userID, itemKey string) (*Car
 // saveCard stores a card in Redis
 func (s *SRSService) saveCard(ctx context.Context, userID, itemKey string, card *CardState) error {
 	key := fmt.Sprintf("srs:item:%s:%s", userID, itemKey)
-	data, _ := json.Marshal(card)
+	data, err := json.Marshal(card)
+	if err != nil {
+		return fmt.Errorf("failed to marshal card: %w", err)
+	}
 	return s.redis.Set(ctx, key, data, 0).Err()
 }
 
@@ -145,10 +151,17 @@ func (s *SRSService) GetDueItems(ctx context.Context, userID string, limit int) 
 		itemKey := item.Member.(string)
 		card, err := s.loadCard(ctx, userID, itemKey)
 		if err != nil {
+			// Log error but continue - card might have been deleted
+			fmt.Printf("Warning: failed to load card for %s: %v\n", itemKey, err)
 			continue
 		}
 
-		itemType, itemID := parseItemKey(itemKey)
+		itemType, itemID, err := parseItemKey(itemKey)
+		if err != nil {
+			// Log error but continue - malformed item key
+			fmt.Printf("Warning: failed to parse item key %s: %v\n", itemKey, err)
+			continue
+		}
 		result = append(result, ReviewableItem{
 			ItemKey:    itemKey,
 			ItemType:   itemType,
@@ -182,12 +195,18 @@ func (s *SRSService) SubmitReview(ctx context.Context, userID, itemKey string, r
 
 	// Update due queue
 	dueKey := fmt.Sprintf("srs:due:%s", userID)
-	s.redis.ZAdd(ctx, dueKey, redis.Z{
+	zaddResult := s.redis.ZAdd(ctx, dueKey, redis.Z{
 		Score:  float64(card.Due.Unix()),
 		Member: itemKey,
 	})
+	if zaddResult.Err != nil {
+		return nil, fmt.Errorf("failed to update due queue: %w", zaddResult.Err)
+	}
 
-	itemType, itemID := parseItemKey(itemKey)
+	itemType, itemID, err := parseItemKey(itemKey)
+	if err != nil {
+		return nil, fmt.Errorf("invalid item key: %w", err)
+	}
 	return &ReviewableItem{
 		ItemKey:    itemKey,
 		ItemType:   itemType,
@@ -220,23 +239,38 @@ func (s *SRSService) PreviewSchedule(ctx context.Context, userID, itemKey string
 // humanDuration formats a duration in human-readable form
 func humanDuration(d time.Duration) string {
 	if d < time.Hour {
-		return fmt.Sprintf("%d min", int(d.Minutes()))
+		mins := int(d.Minutes())
+		if mins == 1 {
+			return "1 min"
+		}
+		return fmt.Sprintf("%d min", mins)
 	} else if d < 24*time.Hour {
-		return fmt.Sprintf("%d hr", int(d.Hours()))
+		hrs := int(d.Hours())
+		if hrs == 1 {
+			return "1 hr"
+		}
+		return fmt.Sprintf("%d hr", hrs)
 	} else {
-		return fmt.Sprintf("%d days", int(d.Hours()/24))
+		days := int(d.Hours() / 24)
+		if days == 1 {
+			return "1 day"
+		}
+		return fmt.Sprintf("%d days", days)
 	}
 }
 
 // parseItemKey parses an item key like "word:123" into type and ID
-func parseItemKey(key string) (string, int) {
+func parseItemKey(key string) (string, int, error) {
 	parts := strings.Split(key, ":")
 	if len(parts) != 2 {
-		return "", 0
+		return "", 0, fmt.Errorf("invalid item key format: %s (expected type:id)", key)
 	}
 	itemType := parts[0]
-	itemID, _ := strconv.Atoi(parts[1])
-	return itemType, itemID
+	itemID, err := strconv.Atoi(parts[1])
+	if err != nil {
+		return "", 0, fmt.Errorf("invalid item ID in key %s: %w", key, err)
+	}
+	return itemType, itemID, nil
 }
 
 // Ensure SRSService implements the interface for quiz service integration
