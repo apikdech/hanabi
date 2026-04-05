@@ -197,3 +197,70 @@ func (s *LLMService) StreamWordAnalysis(
 	}
 	return nil
 }
+
+// StreamStudyPlan streams a study plan as Server-Sent Events
+func (s *LLMService) StreamStudyPlan(
+	ctx context.Context,
+	w http.ResponseWriter,
+	params PlanParams,
+) error {
+	systemPrompt := "You are an expert JLPT study planner. Create detailed, actionable study plans."
+	userPrompt := s.prompts.GenerateStudyPlan(params)
+
+	cacheKey := s.buildCacheKey("study_plan", userPrompt)
+
+	// Check cache
+	if cached, err := s.redis.Get(ctx, cacheKey).Result(); err == nil {
+		return s.streamCachedResponse(w, cached)
+	}
+
+	// Set SSE headers
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+
+	var buf strings.Builder
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		return fmt.Errorf("streaming not supported")
+	}
+
+	// Stream from LLM if provider is available
+	if s.provider != nil {
+		chunks, errs := s.provider.CompletionStream(ctx, CompletionParams{
+			Model: "claude-sonnet-4-5-20251022",
+			Messages: []Message{
+				{Role: "system", Content: systemPrompt},
+				{Role: "user", Content: userPrompt},
+			},
+			MaxTokens:   2000,
+			Temperature: ptr(0.5),
+		})
+
+		for chunk := range chunks {
+			if len(chunk.Choices) > 0 {
+				text := chunk.Choices[0].Delta.Content
+				buf.WriteString(text)
+				fmt.Fprintf(w, "data: %s\n\n", text)
+				flusher.Flush()
+			}
+		}
+
+		if err := <-errs; err != nil {
+			fmt.Fprintf(w, "event: error\ndata: %s\n\n", err.Error())
+			flusher.Flush()
+			return err
+		}
+	}
+
+	fmt.Fprintf(w, "event: done\ndata: [DONE]\n\n")
+	flusher.Flush()
+
+	// Cache for 7 days if non-empty
+	if buf.String() != "" {
+		if err := s.redis.Set(ctx, cacheKey, buf.String(), 7*24*time.Hour); err != nil {
+			fmt.Printf("failed to cache study plan: %v\n", err)
+		}
+	}
+	return nil
+}

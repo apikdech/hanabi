@@ -60,6 +60,7 @@ func main() {
 	srsHandler := handler.NewSRSHandler(srsService)
 	quizHandler := handler.NewQuizHandler(quizService)
 	wordsHandler := handler.NewWordsHandler(llmService)
+	planHandler := handler.NewPlanHandler(llmService)
 
 	// Setup router
 	r := chi.NewRouter()
@@ -89,6 +90,12 @@ func main() {
 		r.Route("/words", func(r chi.Router) {
 			r.Use(appmiddleware.JWTAuth(cfg.JWTPrivateKey))
 			r.Get("/{word}", wordsHandler.GetWordDeepDive)
+		})
+
+		// LLM routes
+		r.Route("/llm", func(r chi.Router) {
+			r.Use(appmiddleware.JWTAuth(cfg.JWTPrivateKey))
+			r.Post("/plan", planHandler.GeneratePlan)
 		})
 	})
 
