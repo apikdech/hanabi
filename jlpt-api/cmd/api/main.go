@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -61,7 +62,17 @@ func main() {
 		log.Printf("warning: failed to create TTS service: %v", err)
 		ttsService = nil
 	}
-	listeningHandler := handler.NewListeningHandler(llmService, ttsService, queries)
+
+	// Audio Pipeline and storage
+	audioStorageDir := "/tmp/jlpt-audio"
+	if err := os.MkdirAll(audioStorageDir, 0755); err != nil {
+		log.Printf("warning: failed to create audio storage directory: %v", err)
+	}
+	var audioPipeline *service.AudioPipeline
+	if ttsService != nil {
+		audioPipeline = service.NewAudioPipeline(ttsService, audioStorageDir)
+	}
+	listeningHandler := handler.NewListeningHandler(llmService, ttsService, audioPipeline, queries)
 
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
@@ -130,6 +141,9 @@ func main() {
 		})
 	})
 
+	// Audio serving routes (protected with JWT)
+	registerAudioRoutes(r, audioStorageDir, cfg.JWTPrivateKey)
+
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ok"))
 	})
@@ -158,4 +172,16 @@ func main() {
 	}
 
 	log.Println("server stopped")
+}
+
+// registerAudioRoutes registers the audio serving routes
+func registerAudioRoutes(r chi.Router, audioStorageDir string, jwtPrivateKey string) {
+	r.Route("/audio", func(r chi.Router) {
+		r.Use(appmiddleware.JWTAuth(jwtPrivateKey))
+		r.Get("/{filename}", func(w http.ResponseWriter, r *http.Request) {
+			filename := chi.URLParam(r, "filename")
+			filepath := filepath.Join(audioStorageDir, filename)
+			http.ServeFile(w, r, filepath)
+		})
+	})
 }

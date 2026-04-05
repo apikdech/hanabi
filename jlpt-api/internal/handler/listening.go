@@ -2,29 +2,37 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"net/http"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	db "github.com/jlpt-pwa/jlpt-api/internal/db/generated"
 	appmiddleware "github.com/jlpt-pwa/jlpt-api/internal/middleware"
 	"github.com/jlpt-pwa/jlpt-api/internal/service"
 )
 
-type ListeningHandler struct {
-	llmService *service.LLMService
-	ttsService *service.TTSService
-	db         *db.Queries
+type AudioPipeline interface {
+	GenerateExerciseAudio(ctx context.Context, exerciseID string, script *service.ListeningScript) (*service.ExerciseAudio, error)
 }
 
-func NewListeningHandler(llmService *service.LLMService, ttsService *service.TTSService, dbQueries *db.Queries) *ListeningHandler {
+type ListeningHandler struct {
+	llmService    *service.LLMService
+	ttsService    *service.TTSService
+	audioPipeline AudioPipeline
+	db            *db.Queries
+}
+
+func NewListeningHandler(llmService *service.LLMService, ttsService *service.TTSService, audioPipeline AudioPipeline, dbQueries *db.Queries) *ListeningHandler {
 	return &ListeningHandler{
-		llmService: llmService,
-		ttsService: ttsService,
-		db:         dbQueries,
+		llmService:    llmService,
+		ttsService:    ttsService,
+		audioPipeline: audioPipeline,
+		db:            dbQueries,
 	}
 }
 
@@ -67,10 +75,25 @@ func (h *ListeningHandler) GenerateExercise(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// TODO: Generate audio via TTS (Phase 3 continued)
+	// Generate audio if pipeline is available
+	exerciseID := uuid.New().String()
+	var audio *service.ExerciseAudio
+	if h.audioPipeline != nil && h.ttsService != nil {
+		audio, err = h.audioPipeline.GenerateExerciseAudio(r.Context(), exerciseID, script)
+		if err != nil {
+			// Log error but still return script
+			log.Printf("Audio generation failed: %v\n", err)
+		}
+	}
+
+	response := map[string]interface{}{
+		"exercise_id": exerciseID,
+		"script":      script,
+		"audio":       audio,
+	}
 
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(script); err != nil {
+	if err := json.NewEncoder(w).Encode(response); err != nil {
 		log.Printf("Failed to encode response: %v", err)
 	}
 }
