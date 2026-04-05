@@ -34,7 +34,6 @@ type GetRandomQuestionByLevelParams struct {
 // GetRandomQuestionForItemParams represents parameters for GetRandomQuestionForItem
 type GetRandomQuestionForItemParams struct {
 	JlptLevel int16
-	ItemType  string
 	ItemID    int32
 }
 

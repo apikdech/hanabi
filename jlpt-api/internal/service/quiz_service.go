@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"math/rand"
-	"strconv"
-	"strings"
 	"time"
 
 	"jlpt-api/internal/db/generated"
@@ -81,7 +79,6 @@ func (s *QuizService) selectAdaptive(ctx context.Context, userID string, level i
 	// Find question for this item
 	return s.db.GetRandomQuestionForItem(ctx, generated.GetRandomQuestionForItemParams{
 		JlptLevel: int16(level),
-		ItemType:  selected.ItemType,
 		ItemID:    int32(selected.ItemID),
 	})
 }
@@ -101,19 +98,8 @@ func (s *QuizService) selectWeakOnly(ctx context.Context, userID string, level i
 
 	return s.db.GetRandomQuestionForItem(ctx, generated.GetRandomQuestionForItemParams{
 		JlptLevel: int16(level),
-		ItemType:  selected.ItemType,
 		ItemID:    int32(selected.ItemID),
 	})
-}
-
-func parseItemKey(key string) (string, int) {
-	parts := strings.Split(key, ":")
-	if len(parts) != 2 {
-		return "", 0
-	}
-	itemType := parts[0]
-	itemID, _ := strconv.Atoi(parts[1])
-	return itemType, itemID
 }
 
 func weightedBucketSelect(high, medium, low []WeightedItem) WeightedItem {
