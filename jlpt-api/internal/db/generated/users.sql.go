@@ -11,6 +11,47 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const createGrammarPoint = `-- name: CreateGrammarPoint :one
+INSERT INTO grammar_points (jlpt_level, pattern, meaning_en, explanation, example_jp, example_en, notes)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, jlpt_level, pattern, meaning_en, explanation, example_jp, example_en, notes, created_at
+`
+
+type CreateGrammarPointParams struct {
+	JlptLevel   int16
+	Pattern     string
+	MeaningEn   string
+	Explanation string
+	ExampleJp   string
+	ExampleEn   string
+	Notes       pgtype.Text
+}
+
+func (q *Queries) CreateGrammarPoint(ctx context.Context, arg CreateGrammarPointParams) (GrammarPoint, error) {
+	row := q.db.QueryRow(ctx, createGrammarPoint,
+		arg.JlptLevel,
+		arg.Pattern,
+		arg.MeaningEn,
+		arg.Explanation,
+		arg.ExampleJp,
+		arg.ExampleEn,
+		arg.Notes,
+	)
+	var i GrammarPoint
+	err := row.Scan(
+		&i.ID,
+		&i.JlptLevel,
+		&i.Pattern,
+		&i.MeaningEn,
+		&i.Explanation,
+		&i.ExampleJp,
+		&i.ExampleEn,
+		&i.Notes,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (email, password_hash, display_name, jlpt_target, exam_date)
 VALUES ($1, $2, $3, $4, $5)
@@ -43,6 +84,42 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.ExamDate,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const createWord = `-- name: CreateWord :one
+INSERT INTO words (jlpt_level, kanji, reading, meaning, pos)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id, jlpt_level, kanji, reading, meaning, pos, frequency, created_at
+`
+
+type CreateWordParams struct {
+	JlptLevel int16
+	Kanji     pgtype.Text
+	Reading   string
+	Meaning   []string
+	Pos       []string
+}
+
+func (q *Queries) CreateWord(ctx context.Context, arg CreateWordParams) (Word, error) {
+	row := q.db.QueryRow(ctx, createWord,
+		arg.JlptLevel,
+		arg.Kanji,
+		arg.Reading,
+		arg.Meaning,
+		arg.Pos,
+	)
+	var i Word
+	err := row.Scan(
+		&i.ID,
+		&i.JlptLevel,
+		&i.Kanji,
+		&i.Reading,
+		&i.Meaning,
+		&i.Pos,
+		&i.Frequency,
+		&i.CreatedAt,
 	)
 	return i, err
 }
