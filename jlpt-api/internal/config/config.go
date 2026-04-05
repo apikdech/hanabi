@@ -8,13 +8,14 @@ import (
 )
 
 type Config struct {
-	Port          string
-	DatabaseURL   string
-	RedisURL      string
-	JWTPrivateKey string
-	JWTPublicKey  string
-	LogLevel      string
-	CORSOrigin    string
+	Port            string
+	DatabaseURL     string
+	RedisURL        string
+	JWTPrivateKey   string
+	JWTPublicKey    string
+	LogLevel        string
+	CORSOrigin      string
+	AnthropicAPIKey string
 }
 
 func Load() (*Config, error) {

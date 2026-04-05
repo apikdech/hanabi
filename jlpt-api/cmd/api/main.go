@@ -13,9 +13,11 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jlpt-pwa/jlpt-api/internal/config"
+	"github.com/jlpt-pwa/jlpt-api/internal/db/generated"
 	"github.com/jlpt-pwa/jlpt-api/internal/handler"
 	appmiddleware "github.com/jlpt-pwa/jlpt-api/internal/middleware"
 	"github.com/jlpt-pwa/jlpt-api/internal/service"
+	"github.com/redis/go-redis/v9"
 )
 
 func main() {
@@ -33,6 +35,17 @@ func main() {
 	authService := service.NewAuthService(dbpool, cfg.JWTPrivateKey, cfg.JWTPublicKey)
 	authHandler := handler.NewAuthHandler(authService)
 
+	redisClient := redis.NewClient(&redis.Options{
+		Addr: cfg.RedisURL,
+	})
+
+	queries := db.New(dbpool)
+	quizService := service.NewQuizService(queries, redisClient)
+	quizHandler := handler.NewQuizHandler(quizService)
+
+	llmService := service.NewLLMService(cfg.AnthropicAPIKey, redisClient)
+	llmHandler := handler.NewLLMHandler(llmService)
+
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
@@ -43,6 +56,15 @@ func main() {
 		r.Route("/auth", func(r chi.Router) {
 			r.Post("/register", authHandler.Register)
 			r.Post("/login", authHandler.Login)
+		})
+		r.Route("/quiz", func(r chi.Router) {
+			r.Use(appmiddleware.JWTAuth(cfg.JWTPrivateKey))
+			r.Get("/next", quizHandler.GetNextQuestion)
+			r.Post("/answer", quizHandler.SubmitAnswer)
+		})
+		r.Route("/llm", func(r chi.Router) {
+			r.Use(appmiddleware.JWTAuth(cfg.JWTPrivateKey))
+			r.Get("/explain", llmHandler.ExplainAnswer)
 		})
 	})
 
