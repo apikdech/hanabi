@@ -34,11 +34,14 @@ function createSRSStore() {
 		},
 		reset: () => {
 			set({ queue: [], currentIndex: 0, isLoading: false });
-		},
-		currentItem: derived({ subscribe }, $s => $s.queue[$s.currentIndex] || null),
-		remaining: derived({ subscribe }, $s => $s.queue.length - $s.currentIndex),
-		isComplete: derived({ subscribe }, $s => $s.currentIndex >= $s.queue.length)
+		}
 	};
 }
 
-export const srsSession = createSRSStore();
+const store = createSRSStore();
+
+export const currentItem = derived(store, $s => $s.queue[$s.currentIndex] || null);
+export const remaining = derived(store, $s => $s.queue.length - $s.currentIndex);
+export const isComplete = derived(store, $s => $s.currentIndex >= $s.queue.length);
+
+export const srsSession = store;

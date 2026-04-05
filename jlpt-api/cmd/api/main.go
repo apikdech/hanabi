@@ -54,10 +54,12 @@ func main() {
 	// Initialize services
 	srsService := service.NewSRSService(queries, redisClient)
 	quizService := service.NewQuizService(queries, redisClient)
+	llmService := service.NewLLMService(redisClient, nil) // Provider is nil for now
 
 	// Initialize handlers
 	srsHandler := handler.NewSRSHandler(srsService)
 	quizHandler := handler.NewQuizHandler(quizService)
+	wordsHandler := handler.NewWordsHandler(llmService)
 
 	// Setup router
 	r := chi.NewRouter()
@@ -81,6 +83,12 @@ func main() {
 		r.Route("/quiz", func(r chi.Router) {
 			r.Use(appmiddleware.JWTAuth(cfg.JWTPrivateKey))
 			r.Get("/next", quizHandler.GetNextQuestion)
+		})
+
+		// Word routes
+		r.Route("/words", func(r chi.Router) {
+			r.Use(appmiddleware.JWTAuth(cfg.JWTPrivateKey))
+			r.Get("/{word}", wordsHandler.GetWordDeepDive)
 		})
 	})
 

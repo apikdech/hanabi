@@ -15,6 +15,8 @@
 		easy: string;
 	} | null = null;
 	let loading = true;
+	let error: string | null = null;
+	let showAnswer = false;
 	
 	// FSRS ratings
 	const ratings = [
@@ -33,9 +35,11 @@
 	
 	async function loadPreview(key: string) {
 		loading = true;
+		error = null;
 		try {
 			preview = await apiFetch(`/srs/preview/${key}`);
 		} catch (e) {
+			error = 'Failed to load preview. Please try again.';
 			console.error('Failed to load preview:', e);
 		} finally {
 			loading = false;
@@ -46,8 +50,20 @@
 		dispatch('review', { rating });
 	}
 	
+	function toggleAnswer() {
+		showAnswer = !showAnswer;
+	}
+	
 	function handleKeydown(e: KeyboardEvent) {
+		if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+			return;
+		}
+		
 		switch(e.key) {
+			case ' ': 
+				e.preventDefault();
+				toggleAnswer(); 
+				break;
 			case '1': submitReview(1); break;
 			case '2': submitReview(2); break;
 			case '3': submitReview(3); break;
@@ -66,24 +82,46 @@
 		<div class="text-gray-600">Review this item</div>
 	</div>
 	
+	{#if error}
+		<div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4" role="alert">
+			<p class="font-bold">Error</p>
+			<p>{error}</p>
+			<button 
+				on:click={() => loadPreview(itemKey)}
+				class="mt-2 text-sm text-red-600 hover:text-red-800 underline"
+			>
+				Retry
+			</button>
+		</div>
+	{/if}
+	
+	{#if showAnswer}
+		<div class="mb-6 p-4 bg-gray-50 rounded-lg">
+			<div class="text-center text-gray-600">Answer revealed</div>
+		</div>
+	{/if}
+	
 	<!-- Answer buttons with preview -->
 	<div class="grid grid-cols-4 gap-3">
 		{#each ratings as rating}
 			<button
 				on:click={() => submitReview(rating.value)}
 				class="{rating.color} text-white p-4 rounded-lg hover:opacity-90 transition"
+				disabled={!!error}
 			>
 				<div class="font-semibold">{rating.label}</div>
 				{#if preview}
 					<div class="text-sm opacity-75">{getPreviewText(rating.key)}</div>
-				{:else if loading}
+				{:else if loading && !error}
 					<div class="text-sm opacity-75">...</div>
+				{:else if error}
+					<div class="text-sm opacity-75">-</div>
 				{/if}
 			</button>
 		{/each}
 	</div>
 	
 	<div class="mt-4 text-center text-sm text-gray-500">
-		Press 1-4 to rate • Space to show answer
+		Press 1-4 to rate • Space to {showAnswer ? 'hide' : 'show'} answer
 	</div>
 </div>

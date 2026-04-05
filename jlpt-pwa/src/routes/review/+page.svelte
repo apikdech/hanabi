@@ -4,7 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { apiFetch } from '$lib/api/client';
 	import { auth } from '$lib/stores/auth';
-	import { srsSession } from '$lib/stores/srs';
+	import { srsSession, currentItem, isComplete } from '$lib/stores/srs';
 	import ReviewCard from '$lib/components/srs/ReviewCard.svelte';
 
 	onMount(async () => {
@@ -29,13 +29,15 @@
 
 	async function handleReview(event: CustomEvent) {
 		const { rating } = event.detail;
-		const currentItem = $srsSession.queue[$srsSession.currentIndex];
+		const item = $currentItem;
+		
+		if (!item) return;
 		
 		try {
 			await apiFetch('/srs/review', {
 				method: 'POST',
 				body: JSON.stringify({
-					item_key: currentItem.item_key,
+					item_key: item.item_key,
 					rating
 				})
 			});
@@ -72,10 +74,10 @@
 			</div>
 		</div>
 		
-		{#if $srsSession.currentIndex < $srsSession.queue.length}
+		{#if !$isComplete}
 			<ReviewCard
-				itemKey={$srsSession.queue[$srsSession.currentIndex].item_key}
-				itemType={$srsSession.queue[$srsSession.currentIndex].item_type}
+				itemKey={$currentItem?.item_key || ''}
+				itemType={$currentItem?.item_type || ''}
 				on:review={handleReview}
 			/>
 		{:else}
