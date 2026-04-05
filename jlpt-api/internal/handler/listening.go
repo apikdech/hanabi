@@ -3,6 +3,7 @@ package handler
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"strconv"
 
@@ -41,6 +42,7 @@ func (h *ListeningHandler) GenerateExercise(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
+	// user is available for future use (e.g., logging, rate limiting, user-specific content)
 	_ = user
 
 	var req generateExerciseRequest
@@ -68,12 +70,22 @@ func (h *ListeningHandler) GenerateExercise(w http.ResponseWriter, r *http.Reque
 	// TODO: Generate audio via TTS (Phase 3 continued)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(script)
+	if err := json.NewEncoder(w).Encode(script); err != nil {
+		log.Printf("Failed to encode response: %v", err)
+	}
 }
 
 func (h *ListeningHandler) ListExercises(w http.ResponseWriter, r *http.Request) {
 	levelStr := r.URL.Query().Get("level")
-	level, _ := strconv.Atoi(levelStr)
+	var level int
+	if levelStr != "" {
+		var err error
+		level, err = strconv.Atoi(levelStr)
+		if err != nil {
+			http.Error(w, "invalid level parameter", http.StatusBadRequest)
+			return
+		}
+	}
 
 	taskType := r.URL.Query().Get("task_type")
 
@@ -88,7 +100,9 @@ func (h *ListeningHandler) ListExercises(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(exercises)
+	if err := json.NewEncoder(w).Encode(exercises); err != nil {
+		log.Printf("Failed to encode response: %v", err)
+	}
 }
 
 func (h *ListeningHandler) GetExercise(w http.ResponseWriter, r *http.Request) {
@@ -113,5 +127,7 @@ func (h *ListeningHandler) GetExercise(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(exercise)
+	if err := json.NewEncoder(w).Encode(exercise); err != nil {
+		log.Printf("Failed to encode response: %v", err)
+	}
 }
