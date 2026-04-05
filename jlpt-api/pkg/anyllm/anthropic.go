@@ -1,9 +1,11 @@
 package anyllm
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -91,12 +93,13 @@ func (p *AnthropicProvider) CompletionStream(ctx context.Context, params Complet
 		defer resp.Body.Close()
 
 		if resp.StatusCode != http.StatusOK {
-			errs <- fmt.Errorf("API returned status %d", resp.StatusCode)
+			body, _ := io.ReadAll(resp.Body)
+			errs <- fmt.Errorf("API returned status %d: %s", resp.StatusCode, string(body))
 			return
 		}
 
 		// Process streaming response
-		decoder := json.NewDecoder(resp.Body)
+		reader := bufio.NewReader(resp.Body)
 		for {
 			select {
 			case <-ctx.Done():
@@ -105,10 +108,34 @@ func (p *AnthropicProvider) CompletionStream(ctx context.Context, params Complet
 			default:
 			}
 
-			var streamResp anthropicStreamResponse
-			if err := decoder.Decode(&streamResp); err != nil {
-				// End of stream or error
+			line, err := reader.ReadString('\n')
+			if err != nil {
+				if err != io.EOF {
+					errs <- fmt.Errorf("failed to read stream: %w", err)
+				}
 				return
+			}
+
+			line = strings.TrimSpace(line)
+			if line == "" {
+				continue
+			}
+
+			// Parse SSE format: data: {...}
+			if !strings.HasPrefix(line, "data: ") {
+				continue
+			}
+			data := strings.TrimPrefix(line, "data: ")
+
+			// Check for stream end
+			if data == "[DONE]" {
+				return
+			}
+
+			var streamResp anthropicStreamResponse
+			if err := json.Unmarshal([]byte(data), &streamResp); err != nil {
+				errs <- fmt.Errorf("failed to decode stream response: %w", err)
+				continue
 			}
 
 			// Extract text from the response

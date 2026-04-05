@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 
 	"github.com/jlpt-pwa/jlpt-api/internal/middleware"
@@ -50,7 +51,8 @@ func (h *DojoHandler) EvaluateSentence(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.llmService.StreamSentenceEvaluation(r.Context(), w, params); err != nil {
-		// Error already sent as SSE
+		// Error already sent via SSE, just log and return
+		log.Printf("Sentence evaluation failed: %v", err)
 		return
 	}
 }

@@ -80,7 +80,10 @@ func (s *LLMService) streamCachedResponse(w http.ResponseWriter, cached string) 
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 
-	flusher := w.(http.Flusher)
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		return fmt.Errorf("response writer does not support flushing")
+	}
 	fmt.Fprintf(w, "data: %s\n\n", cached)
 	flusher.Flush()
 	fmt.Fprintf(w, "event: done\ndata: [DONE]\n\n")
@@ -106,7 +109,10 @@ func (s *LLMService) StreamExplanation(ctx context.Context, w http.ResponseWrite
 
 	// For Phase 1, simulate streaming with a simple response
 	// In production, this would call Anthropic API
-	flusher := w.(http.Flusher)
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		return fmt.Errorf("response writer does not support flushing")
+	}
 	response := "This is a placeholder explanation. The student chose incorrectly because this grammar pattern requires は as the topic marker, not が which marks the subject."
 
 	chunks := strings.Split(response, " ")
@@ -147,7 +153,10 @@ func (s *LLMService) StreamWordAnalysis(
 	w.Header().Set("Connection", "keep-alive")
 
 	// For Phase 2, return a mock response for now
-	flusher := w.(http.Flusher)
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		return fmt.Errorf("response writer does not support flushing")
+	}
 	mockResponse := fmt.Sprintf(`{"word":"%s","reading":"placeholder","meaning":"placeholder meaning","nuance":"placeholder nuance","synonyms":[],"antonyms":[],"examples":[],"common_mistakes":"none","jlpt_note":"N%d level"}`, word, level)
 
 	fmt.Fprintf(w, "data: %s\n\n", mockResponse)
@@ -182,7 +191,10 @@ func (s *LLMService) StreamStudyPlan(
 	w.Header().Set("Connection", "keep-alive")
 
 	// For Phase 2, return a mock response for now
-	flusher := w.(http.Flusher)
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		return fmt.Errorf("response writer does not support flushing")
+	}
 	mockResponse := `{"overview":"Study plan overview","weekly_themes":[],"exam_week_strategy":"Review all materials"}`
 
 	fmt.Fprintf(w, "data: %s\n\n", mockResponse)
@@ -212,7 +224,10 @@ func (s *LLMService) StreamSentenceEvaluation(
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 
-	flusher := w.(http.Flusher)
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		return fmt.Errorf("response writer does not support flushing")
+	}
 
 	// Build completion params
 	completionParams := anyllm.CompletionParams{
