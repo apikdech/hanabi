@@ -11,59 +11,49 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
-
-	"jlpt-api/internal/db/generated"
-	"jlpt-api/internal/handler"
-	appmiddleware "jlpt-api/internal/middleware"
-	"jlpt-api/internal/service"
-	"jlpt-api/redis"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jlpt-pwa/jlpt-api/internal/config"
+	db "github.com/jlpt-pwa/jlpt-api/internal/db/generated"
+	"github.com/jlpt-pwa/jlpt-api/internal/handler"
+	appmiddleware "github.com/jlpt-pwa/jlpt-api/internal/middleware"
+	"github.com/jlpt-pwa/jlpt-api/internal/service"
+	"github.com/redis/go-redis/v9"
 )
 
-// Config holds the application configuration
-type Config struct {
-	Port          string
-	JWTPrivateKey string
-	CORSOrigin    string
-}
-
-// Load loads the configuration from environment variables
-func LoadConfig() *Config {
-	return &Config{
-		Port:          getEnv("PORT", "8080"),
-		JWTPrivateKey: getEnv("JWT_PRIVATE_KEY", "your-secret-key"),
-		CORSOrigin:    getEnv("CORS_ORIGIN", "*"),
-	}
-}
-
-func getEnv(key, defaultValue string) string {
-	if value := os.Getenv(key); value != "" {
-		return value
-	}
-	return defaultValue
-}
-
 func main() {
-	cfg := LoadConfig()
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("failed to load config: %v", err)
+	}
 
-	// Initialize Redis client (stub for now)
-	redisClient := &redis.Client{}
+	dbpool, err := pgxpool.New(context.Background(), cfg.DatabaseURL)
+	if err != nil {
+		log.Fatalf("failed to connect to db: %v", err)
+	}
+	defer dbpool.Close()
 
-	// Initialize database queries (stub for now)
-	queries := &generated.Queries{}
+	authService := service.NewAuthService(dbpool, cfg.JWTPrivateKey, cfg.JWTPublicKey)
+	authHandler := handler.NewAuthHandler(authService)
 
-	// Initialize services
+	redisClient := redis.NewClient(&redis.Options{
+		Addr: cfg.RedisURL,
+	})
+
+	queries := db.New(dbpool)
+
+	// SRS Service (must be created before QuizService since QuizService depends on it)
 	srsService := service.NewSRSService(queries, redisClient)
-	quizService := service.NewQuizService(queries, redisClient)
-	llmService := service.NewLLMService(redisClient, nil) // Provider is nil for now
-
-	// Initialize handlers
 	srsHandler := handler.NewSRSHandler(srsService)
+
+	quizService := service.NewQuizService(queries, redisClient, srsService)
 	quizHandler := handler.NewQuizHandler(quizService)
+
+	llmService := service.NewLLMService(cfg.AnthropicAPIKey, redisClient)
+	llmHandler := handler.NewLLMHandler(llmService)
 	wordsHandler := handler.NewWordsHandler(llmService)
 	planHandler := handler.NewPlanHandler(llmService)
 	progressHandler := handler.NewProgressHandler(redisClient)
 
-	// Setup router
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
@@ -71,50 +61,54 @@ func main() {
 	r.Use(middleware.Timeout(60 * time.Second))
 	r.Use(appmiddleware.CORS(cfg.CORSOrigin))
 
-	// API routes
 	r.Route("/api/v1", func(r chi.Router) {
-		// SRS routes
+		// Auth routes (from Phase 1)
+		r.Route("/auth", func(r chi.Router) {
+			r.Post("/register", authHandler.Register)
+			r.Post("/login", authHandler.Login)
+		})
+
+		// Quiz routes (merged - Phase 1 basic + Phase 2 adaptive)
+		r.Route("/quiz", func(r chi.Router) {
+			r.Use(appmiddleware.JWTAuth(cfg.JWTPrivateKey))
+			r.Get("/next", quizHandler.GetNextQuestion)
+			r.Post("/answer", quizHandler.SubmitAnswer)
+		})
+
+		// SRS routes (merged - Phase 1 basic + Phase 2 full SRS)
 		r.Route("/srs", func(r chi.Router) {
 			r.Use(appmiddleware.JWTAuth(cfg.JWTPrivateKey))
-			r.Get("/due", srsHandler.GetDueItems)
+			r.Get("/due", srsHandler.GetDueCards)
 			r.Post("/review", srsHandler.SubmitReview)
 			r.Get("/preview/{item_key}", srsHandler.PreviewSchedule)
 		})
 
-		// Quiz routes
-		r.Route("/quiz", func(r chi.Router) {
+		// LLM routes (merged)
+		r.Route("/llm", func(r chi.Router) {
 			r.Use(appmiddleware.JWTAuth(cfg.JWTPrivateKey))
-			r.Get("/next", quizHandler.GetNextQuestion)
+			r.Get("/explain", llmHandler.ExplainAnswer)
+			r.Post("/plan", planHandler.GeneratePlan)
 		})
 
-		// Word routes
+		// Word routes (Phase 2)
 		r.Route("/words", func(r chi.Router) {
 			r.Use(appmiddleware.JWTAuth(cfg.JWTPrivateKey))
 			r.Get("/{word}", wordsHandler.GetWordDeepDive)
 		})
 
-		// LLM routes
-		r.Route("/llm", func(r chi.Router) {
-			r.Use(appmiddleware.JWTAuth(cfg.JWTPrivateKey))
-			r.Post("/plan", planHandler.GeneratePlan)
-		})
-
-		// Progress routes
+		// Progress routes (Phase 2)
 		handler.RegisterProgressRoutes(r, progressHandler, cfg.JWTPrivateKey)
 	})
 
-	// Health check
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ok"))
 	})
 
-	// Create server
 	srv := &http.Server{
 		Addr:    ":" + cfg.Port,
 		Handler: r,
 	}
 
-	// Start server
 	go func() {
 		log.Printf("server starting on :%s", cfg.Port)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
@@ -122,14 +116,10 @@ func main() {
 		}
 	}()
 
-	// Wait for interrupt signal
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
 
-	log.Println("shutting down server...")
-
-	// Graceful shutdown
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 

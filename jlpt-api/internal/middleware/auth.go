@@ -9,23 +9,16 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-// User represents the authenticated user
-type User struct {
-	ID        string
+type contextKey string
+
+const UserContextKey contextKey = "user"
+
+type UserContext struct {
+	UserID    string
 	Email     string
 	JlptLevel int
 }
 
-// userContextKey is the key for storing user in context
-type userContextKey struct{}
-
-// GetUserFromContext retrieves the user from the context
-func GetUserFromContext(ctx context.Context) (*User, bool) {
-	user, ok := ctx.Value(userContextKey{}).(*User)
-	return user, ok
-}
-
-// JWTAuth creates a middleware that validates JWT tokens
 func JWTAuth(jwtSecret string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -74,14 +67,19 @@ func JWTAuth(jwtSecret string) func(http.Handler) http.Handler {
 				return
 			}
 
-			user := &User{
-				ID:        sub,
+			userCtx := UserContext{
+				UserID:    sub,
 				Email:     email,
 				JlptLevel: int(levelFloat),
 			}
 
-			ctx := context.WithValue(r.Context(), userContextKey{}, user)
+			ctx := context.WithValue(r.Context(), UserContextKey, userCtx)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+func GetUserFromContext(ctx context.Context) (UserContext, bool) {
+	user, ok := ctx.Value(UserContextKey).(UserContext)
+	return user, ok
 }

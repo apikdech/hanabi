@@ -6,8 +6,8 @@ import (
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
-	"jlpt-api/internal/middleware"
-	"jlpt-api/internal/service"
+	"github.com/jlpt-pwa/jlpt-api/internal/middleware"
+	"github.com/jlpt-pwa/jlpt-api/internal/service"
 )
 
 type WordsHandler struct {

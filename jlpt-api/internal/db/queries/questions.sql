@@ -1,7 +1,15 @@
+-- name: CreateQuestion :one
+INSERT INTO questions (jlpt_level, type, stem, options, correct_idx, word_id, grammar_id, source)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING *;
+
+-- name: GetQuestion :one
+SELECT * FROM questions WHERE id = $1;
+
 -- name: GetRandomQuestionByLevel :one
 SELECT * FROM questions 
-WHERE jlpt_level = $1
-ORDER BY RANDOM()
+WHERE jlpt_level = $1 
+ORDER BY RANDOM() 
 LIMIT 1;
 
 -- name: GetRandomQuestionForItem :one
@@ -12,11 +20,7 @@ WHERE jlpt_level = $1 AND (
 ORDER BY RANDOM()
 LIMIT 1;
 
--- name: GetWordByID :one
-SELECT * FROM words WHERE id = $1;
-
--- name: GetKanjiByID :one
-SELECT * FROM kanji WHERE id = $1;
-
--- name: GetGrammarByID :one
-SELECT * FROM grammar_points WHERE id = $1;
+-- name: CreateUserAnswer :one
+INSERT INTO user_answers (user_id, question_id, chosen_idx, is_correct, time_taken_ms)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING *;

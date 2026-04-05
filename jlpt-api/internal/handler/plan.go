@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
-	appmiddleware "jlpt-api/internal/middleware"
-	"jlpt-api/internal/service"
+	appmiddleware "github.com/jlpt-pwa/jlpt-api/internal/middleware"
+	"github.com/jlpt-pwa/jlpt-api/internal/service"
 )
 
 // PlanHandler handles study plan generation

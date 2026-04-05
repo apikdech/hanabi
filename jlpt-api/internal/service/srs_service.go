@@ -8,10 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"jlpt-api/internal/db/generated"
-	"jlpt-api/redis"
-
+	generated "github.com/jlpt-pwa/jlpt-api/internal/db/generated"
 	"github.com/open-spaced-repetition/go-fsrs/v3"
+	"github.com/redis/go-redis/v9"
 )
 
 // CardState wraps an FSRS card with JSON serialization
@@ -27,14 +26,14 @@ type SRSService struct {
 }
 
 // NewSRSService creates a new SRS service with default FSRS parameters
-func NewSRSService(db *generated.Queries, redisClient *redis.Client) *SRSService {
+func NewSRSService(db *generated.Queries, redis *redis.Client) *SRSService {
 	p := fsrs.DefaultParam()
 	p.RequestRetention = 0.92
 	p.MaximumInterval = 180
 
 	return &SRSService{
 		db:    db,
-		redis: redisClient,
+		redis: redis,
 		fsrs:  fsrs.NewFSRS(p),
 	}
 }
@@ -78,13 +77,10 @@ func (s *SRSService) OnAnswer(ctx context.Context, userID, itemKey string, isCor
 
 	// Update due queue
 	dueKey := fmt.Sprintf("srs:due:%s", userID)
-	zaddResult := s.redis.ZAdd(ctx, dueKey, redis.Z{
+	s.redis.ZAdd(ctx, dueKey, redis.Z{
 		Score:  float64(card.Due.Unix()),
 		Member: itemKey,
 	})
-	if zaddResult.Err != nil {
-		return fmt.Errorf("failed to update due queue: %w", zaddResult.Err)
-	}
 
 	return nil
 }
@@ -129,7 +125,27 @@ func (s *SRSService) saveCard(ctx context.Context, userID, itemKey string, card 
 	return s.redis.Set(ctx, key, data, 0).Err()
 }
 
-// GetDueItems returns items that are due for review with full card details
+// GetDueCards returns card keys that are due for review (basic - Phase 1)
+func (s *SRSService) GetDueCards(ctx context.Context, userID string, limit int) ([]string, error) {
+	key := fmt.Sprintf("srs:due:%s", userID)
+	now := float64(time.Now().Unix())
+
+	items, err := s.redis.ZRangeByScore(ctx, key, &redis.ZRangeBy{
+		Min: "0",
+		Max: fmt.Sprintf("%f", now),
+	}).Result()
+
+	if err != nil {
+		return nil, err
+	}
+
+	if len(items) > limit {
+		items = items[:limit]
+	}
+	return items, nil
+}
+
+// GetDueItems returns items that are due for review with full card details (enhanced - Phase 2)
 func (s *SRSService) GetDueItems(ctx context.Context, userID string, limit int) ([]ReviewableItem, error) {
 	key := fmt.Sprintf("srs:due:%s", userID)
 	now := float64(time.Now().Unix())
@@ -195,13 +211,10 @@ func (s *SRSService) SubmitReview(ctx context.Context, userID, itemKey string, r
 
 	// Update due queue
 	dueKey := fmt.Sprintf("srs:due:%s", userID)
-	zaddResult := s.redis.ZAdd(ctx, dueKey, redis.Z{
+	s.redis.ZAdd(ctx, dueKey, redis.Z{
 		Score:  float64(card.Due.Unix()),
 		Member: itemKey,
 	})
-	if zaddResult.Err != nil {
-		return nil, fmt.Errorf("failed to update due queue: %w", zaddResult.Err)
-	}
 
 	itemType, itemID, err := parseItemKey(itemKey)
 	if err != nil {
@@ -273,10 +286,10 @@ func parseItemKey(key string) (string, int, error) {
 	return itemType, itemID, nil
 }
 
-// Ensure SRSService implements the interface for quiz service integration
-var _ SRSForQuizInterface = (*SRSService)(nil)
-
 // SRSForQuizInterface defines methods needed by the quiz service
 type SRSForQuizInterface interface {
 	OnAnswer(ctx context.Context, userID, itemKey string, isCorrect bool, timeTakenMs int) error
 }
+
+// Ensure SRSService implements the interface for quiz service integration
+var _ SRSForQuizInterface = (*SRSService)(nil)

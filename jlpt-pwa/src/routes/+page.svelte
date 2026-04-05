@@ -1,20 +1,15 @@
-<!-- src/routes/+page.svelte -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { auth } from '$lib/stores/auth';
+	import { apiFetch } from '$lib/api/client';
 	import { goto } from '$app/navigation';
 	import ActivityHeatmap from '$lib/components/ui/ActivityHeatmap.svelte';
-	
-	interface User {
-		id: string;
-		email: string;
-		display_name: string;
-		jlpt_target: number;
-	}
 	
 	interface DashboardStats {
 		streak_days: number;
 		total_reviews: number;
 		due_count: number;
+		accuracy: number;
 	}
 	
 	interface WeaknessItem {
@@ -27,15 +22,15 @@
 		top_weaknesses: WeaknessItem[];
 	}
 	
-	let user: User | null = null;
-	let loading = true;
-	let stats: DashboardStats = {
-		streak_days: 0,
-		total_reviews: 0,
-		due_count: 0
-	};
-	let activityData: { date: string; count: number }[] = [];
-	let weaknessData: WeaknessData | null = null;
+	let stats = $state<DashboardStats>({ 
+		streak_days: 0, 
+		total_reviews: 0, 
+		due_count: 0, 
+		accuracy: 0 
+	});
+	let loading = $state(true);
+	let activityData: { date: string; count: number }[] = $state([]);
+	let weaknessData: WeaknessData | null = $state(null);
 	
 	// Mock data for heatmap until backend is ready
 	const mockActivityData = [
@@ -54,45 +49,40 @@
 	];
 	
 	onMount(async () => {
-		const token = localStorage.getItem('access_token');
-		if (!token) {
+		if (!$auth.isAuthenticated) {
 			goto('/auth/login');
 			return;
 		}
-		
+		await loadStats();
+		await loadDashboardData();
+	});
+	
+	async function loadStats() {
 		try {
-			// Load user data from localStorage or API
-			const userStr = localStorage.getItem('user');
-			if (userStr) {
-				user = JSON.parse(userStr);
-			}
-			
-			// Fetch dashboard data
-			await loadDashboardData();
+			const srs = await apiFetch('/srs/due?limit=1');
+			stats.due_count = srs.count || 0;
 		} catch (e) {
-			console.error('Failed to load dashboard:', e);
+			console.error('Failed to load stats:', e);
 		} finally {
 			loading = false;
 		}
-	});
+	}
 	
 	async function loadDashboardData() {
 		try {
-			const token = localStorage.getItem('access_token');
-			
 			// Fetch multiple endpoints in parallel
 			const [streakRes, srsRes, heatmapRes, weaknessRes] = await Promise.all([
 				fetch('http://localhost:8080/api/v1/progress/streak', {
-					headers: { 'Authorization': `Bearer ${token}` }
+					headers: { 'Authorization': `Bearer ${$auth.accessToken}` }
 				}).catch(() => null),
 				fetch('http://localhost:8080/api/v1/srs/due?limit=1', {
-					headers: { 'Authorization': `Bearer ${token}` }
+					headers: { 'Authorization': `Bearer ${$auth.accessToken}` }
 				}).catch(() => null),
 				fetch('http://localhost:8080/api/v1/progress/heatmap', {
-					headers: { 'Authorization': `Bearer ${token}` }
+					headers: { 'Authorization': `Bearer ${$auth.accessToken}` }
 				}).catch(() => null),
-				fetch(`http://localhost:8080/api/v1/progress/weakness?level=${user?.jlpt_target || 5}`, {
-					headers: { 'Authorization': `Bearer ${token}` }
+				fetch(`http://localhost:8080/api/v1/progress/weakness?level=${$auth.user?.jlpt_level || 5}`, {
+					headers: { 'Authorization': `Bearer ${$auth.accessToken}` }
 				}).catch(() => null)
 			]);
 			
@@ -100,6 +90,7 @@
 				const streakData = await streakRes.json();
 				stats.streak_days = streakData.streak_days || 0;
 				stats.total_reviews = streakData.total_reviews || 0;
+				stats.accuracy = streakData.accuracy || 0;
 			}
 			
 			if (srsRes?.ok) {
@@ -120,7 +111,7 @@
 			} else {
 				// Mock weakness data
 				weaknessData = {
-					level: user?.jlpt_target || 5,
+					level: $auth.user?.jlpt_level || 5,
 					top_weaknesses: [
 						{ name: 'Grammar particles', score: 0.75 },
 						{ name: 'Verb conjugations', score: 0.62 },
@@ -135,7 +126,7 @@
 			// Fallback to mock data
 			activityData = mockActivityData;
 			weaknessData = {
-				level: user?.jlpt_target || 5,
+				level: $auth.user?.jlpt_level || 5,
 				top_weaknesses: [
 					{ name: 'Grammar particles', score: 0.75 },
 					{ name: 'Verb conjugations', score: 0.62 },
@@ -151,8 +142,7 @@
 		goto('/review');
 	}
 	
-	function startQuiz() {
-		const level = user?.jlpt_target || 5;
+	function startQuiz(level: number) {
 		goto(`/quiz/N${level}`);
 	}
 	
@@ -171,15 +161,15 @@
 			<!-- Header -->
 			<div class="mb-8">
 				<h1 class="text-3xl font-bold text-gray-900">
-					Welcome back{user?.display_name ? `, ${user.display_name}` : ''}!
+					Welcome back{$auth.user?.display_name ? `, ${$auth.user.display_name}` : ''}!
 				</h1>
 				<p class="text-gray-600 mt-2">
-					Target Level: N{user?.jlpt_target || 5}
+					Target Level: N{$auth.user?.jlpt_level || 5}
 				</p>
 			</div>
 			
 			<!-- Stats Cards -->
-			<div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+			<div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
 				<!-- Streak -->
 				<div class="bg-white rounded-lg shadow p-6">
 					<div class="flex items-center">
@@ -191,6 +181,21 @@
 						<div>
 							<div class="text-2xl font-bold">{stats.streak_days}</div>
 							<div class="text-sm text-gray-600">Day Streak</div>
+						</div>
+					</div>
+				</div>
+				
+				<!-- Accuracy -->
+				<div class="bg-white rounded-lg shadow p-6">
+					<div class="flex items-center">
+						<div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mr-4">
+							<svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+							</svg>
+						</div>
+						<div>
+							<div class="text-2xl font-bold">{stats.accuracy}%</div>
+							<div class="text-sm text-gray-600">Accuracy</div>
 						</div>
 					</div>
 				</div>
@@ -213,9 +218,9 @@
 				<!-- Total Reviews -->
 				<div class="bg-white rounded-lg shadow p-6">
 					<div class="flex items-center">
-						<div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mr-4">
-							<svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+						<div class="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center mr-4">
+							<svg class="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
 							</svg>
 						</div>
 						<div>
@@ -236,7 +241,7 @@
 					{stats.due_count > 0 ? `Review ${stats.due_count} Cards` : 'No Cards Due'}
 				</button>
 				<button
-					on:click={startQuiz}
+					on:click={() => startQuiz($auth.user?.jlpt_level || 5)}
 					class="flex-1 bg-green-600 text-white py-4 rounded-lg font-semibold hover:bg-green-700 transition"
 				>
 					Start Quiz
@@ -247,6 +252,18 @@
 				>
 					Study Plan
 				</button>
+			</div>
+			
+			<!-- Practice by Level -->
+			<div class="mb-8">
+				<h2 class="text-xl font-semibold mb-4">Practice by Level</h2>
+				<div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+					{#each [5, 4, 3, 2, 1] as level}
+						<button on:click={() => startQuiz(level)} class="p-4 border rounded-lg hover:bg-gray-50" class:border-blue-500={level === $auth.user?.jlpt_level} class:bg-blue-50={level === $auth.user?.jlpt_level}>
+							<div class="font-semibold">N{level}</div>
+						</button>
+					{/each}
+				</div>
 			</div>
 			
 			<!-- Heatmap and Weakness Section -->

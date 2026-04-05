@@ -6,15 +6,48 @@ import (
 	"time"
 )
 
-// PromptTemplates manages prompts for LLM interactions
 type PromptTemplates struct{}
 
-// NewPromptTemplates creates a new prompt templates instance
-func NewPromptTemplates() *PromptTemplates {
+func NewPrompts() *PromptTemplates {
 	return &PromptTemplates{}
 }
 
-// WordAnalysis generates a prompt for analyzing a Japanese word
+// ExplainerSystemPrompt returns the system prompt for the explainer (Phase 1)
+func (p *PromptTemplates) ExplainerSystemPrompt() string {
+	return `You are a concise, expert JLPT tutor. 
+When a student gets a question wrong, explain:
+1. Why their choice was incorrect (1-2 sentences)
+2. Why the correct answer is right, with the grammar/vocab rule (2-3 sentences)  
+3. A memory tip or mnemonic if helpful (1 sentence, optional)
+Use simple English. Include Japanese examples with furigana in parentheses.
+Never exceed 120 words total. Be encouraging but direct.`
+}
+
+type ExplainParams struct {
+	Stem                  string
+	ChosenText            string
+	ChosenIdx             int
+	CorrectText           string
+	CorrectIdx            int
+	GrammarOrVocabContext string
+	Level                 int
+}
+
+// ExplainAnswer generates a prompt for explaining an answer (Phase 1)
+func (p *PromptTemplates) ExplainAnswer(params ExplainParams) string {
+	return fmt.Sprintf(`Question: %s
+Student chose: "%s" (option %d)
+Correct answer: "%s" (option %d)
+Grammar/Vocab reference: %s
+JLPT Level: N%d
+
+Explain why the student was wrong and what the correct rule is.`,
+		params.Stem, params.ChosenText, params.ChosenIdx,
+		params.CorrectText, params.CorrectIdx,
+		params.GrammarOrVocabContext, params.Level)
+}
+
+// WordAnalysis generates a prompt for analyzing a Japanese word (Phase 2)
 func (p *PromptTemplates) WordAnalysis(word string, level int) string {
 	return fmt.Sprintf(`Analyze the Japanese word "%s" for a JLPT N%d student.
 Return a JSON object with this exact structure:
@@ -34,7 +67,7 @@ Return a JSON object with this exact structure:
 Return only valid JSON, no markdown.`, word, level, word)
 }
 
-// PlanParams holds parameters for generating a study plan
+// PlanParams holds parameters for generating a study plan (Phase 2)
 type PlanParams struct {
 	Level        int
 	ExamDate     time.Time
@@ -42,7 +75,7 @@ type PlanParams struct {
 	DailyMinutes int
 }
 
-// GenerateStudyPlan generates a prompt for creating a JLPT study plan
+// GenerateStudyPlan generates a prompt for creating a JLPT study plan (Phase 2)
 func (p *PromptTemplates) GenerateStudyPlan(params PlanParams) string {
 	daysUntil := int(params.ExamDate.Sub(time.Now()).Hours() / 24)
 

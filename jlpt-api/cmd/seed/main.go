@@ -1,16 +1,20 @@
-// cmd/seed/main.go
 package main
 
 import (
+	"compress/gzip"
 	"context"
 	"encoding/csv"
 	"flag"
 	"fmt"
+	"log"
 	"os"
 	"strconv"
 	"strings"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+	db "github.com/jlpt-pwa/jlpt-api/internal/db/generated"
+	"github.com/jlpt-pwa/jlpt-api/pkg/jmdict"
 )
 
 // GrammarPoint represents a JLPT grammar point from CSV
@@ -26,6 +30,7 @@ type GrammarPoint struct {
 
 func main() {
 	var (
+		jmdictFile  = flag.String("jmdict", "", "Path to JMdict_e.gz")
 		grammarFile = flag.String("grammar", "", "Path to grammar CSV file")
 		levelsStr   = flag.String("levels", "5", "Comma-separated JLPT levels to seed (e.g., 5,4,3)")
 		dbURL       = flag.String("db-url", "", "Database URL")
@@ -54,26 +59,73 @@ func main() {
 
 	ctx := context.Background()
 
-	// Connect to database
-	pool, err := pgxpool.New(ctx, *dbURL)
+	dbpool, err := pgxpool.New(ctx, *dbURL)
 	if err != nil {
-		fmt.Printf("Error connecting to database: %v\n", err)
-		os.Exit(1)
+		log.Fatal(err)
 	}
-	defer pool.Close()
+	defer dbpool.Close()
 
-	// Seed grammar points if file provided
-	if *grammarFile != "" {
-		if err := seedGrammar(ctx, pool, *grammarFile, levels); err != nil {
-			fmt.Printf("Error seeding grammar: %v\n", err)
-			os.Exit(1)
+	queries := db.New(dbpool)
+
+	if *jmdictFile != "" {
+		if err := seedJmdict(ctx, queries, *jmdictFile); err != nil {
+			log.Fatalf("jmdict seed failed: %v", err)
 		}
 	}
 
-	fmt.Println("Seeding completed successfully!")
+	if *grammarFile != "" {
+		if err := seedGrammar(ctx, queries, *grammarFile, levels); err != nil {
+			log.Fatalf("grammar seed failed: %v", err)
+		}
+	}
+
+	fmt.Println("Seed completed successfully!")
 }
 
-func seedGrammar(ctx context.Context, pool *pgxpool.Pool, filePath string, targetLevels []int) error {
+func seedJmdict(ctx context.Context, queries *db.Queries, path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return err
+	}
+	defer gz.Close()
+
+	dict, err := jmdict.Parse(gz)
+	if err != nil {
+		return err
+	}
+
+	count := 0
+	for _, entry := range dict.Entries {
+		level := entry.GetJlptLevel()
+		if level != 5 {
+			continue
+		}
+
+		_, err := queries.CreateWord(ctx, db.CreateWordParams{
+			JlptLevel: int16(level),
+			Kanji:     pgtype.Text{String: entry.GetKanji(), Valid: entry.GetKanji() != ""},
+			Reading:   entry.GetReading(),
+			Meaning:   entry.GetMeanings(),
+			Pos:       entry.GetPos(),
+		})
+		if err != nil {
+			log.Printf("failed to insert word %s: %v", entry.GetKanji(), err)
+			continue
+		}
+		count++
+	}
+
+	fmt.Printf("Seeded %d N5 words\n", count)
+	return nil
+}
+
+func seedGrammar(ctx context.Context, queries *db.Queries, filePath string, targetLevels []int) error {
 	file, err := os.Open(filePath)
 	if err != nil {
 		return fmt.Errorf("opening grammar file: %w", err)
@@ -116,18 +168,17 @@ func seedGrammar(ctx context.Context, pool *pgxpool.Pool, filePath string, targe
 			continue
 		}
 
-		point := GrammarPoint{
-			JlptLevel:   level,
+		_, err = queries.CreateGrammarPoint(ctx, db.CreateGrammarPointParams{
+			JlptLevel:   int16(level),
 			Pattern:     record[1],
-			MeaningEN:   record[2],
+			MeaningEn:   record[2],
 			Explanation: record[3],
-			ExampleJP:   record[4],
-			ExampleEN:   record[5],
-			Notes:       record[6],
-		}
-
-		if err := insertGrammarPoint(ctx, pool, point); err != nil {
-			fmt.Printf("Warning: Failed to insert grammar point %s: %v\n", point.Pattern, err)
+			ExampleJp:   record[4],
+			ExampleEn:   record[5],
+			Notes:       pgtype.Text{String: record[6], Valid: record[6] != ""},
+		})
+		if err != nil {
+			log.Printf("failed to insert grammar %s: %v", record[1], err)
 			continue
 		}
 		seededCount++
@@ -135,31 +186,6 @@ func seedGrammar(ctx context.Context, pool *pgxpool.Pool, filePath string, targe
 
 	fmt.Printf("Seeded %d grammar points for levels %v\n", seededCount, targetLevels)
 	return nil
-}
-
-func insertGrammarPoint(ctx context.Context, pool *pgxpool.Pool, point GrammarPoint) error {
-	query := `
-		INSERT INTO grammar_points (jlpt_level, pattern, meaning_en, explanation, example_jp, example_en, notes)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
-		ON CONFLICT (pattern) DO UPDATE SET
-			jlpt_level = EXCLUDED.jlpt_level,
-			meaning_en = EXCLUDED.meaning_en,
-			explanation = EXCLUDED.explanation,
-			example_jp = EXCLUDED.example_jp,
-			example_en = EXCLUDED.example_en,
-			notes = EXCLUDED.notes
-	`
-
-	_, err := pool.Exec(ctx, query,
-		point.JlptLevel,
-		point.Pattern,
-		point.MeaningEN,
-		point.Explanation,
-		point.ExampleJP,
-		point.ExampleEN,
-		point.Notes,
-	)
-	return err
 }
 
 // GetGrammarFilename returns the CSV filename for a given JLPT level

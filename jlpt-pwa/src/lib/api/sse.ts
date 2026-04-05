@@ -1,12 +1,10 @@
-// src/lib/api/sse.ts
-
 export function connectSSE(
 	url: string,
 	onMessage: (chunk: string) => void,
-	onComplete: () => void,
-	onError: (error: string) => void
+	onDone: () => void,
+	onError?: (error: string) => void
 ): () => void {
-	const eventSource = new EventSource(url);
+	const eventSource = new EventSource(url, { withCredentials: true });
 
 	eventSource.onmessage = (event) => {
 		try {
@@ -14,9 +12,12 @@ export function connectSSE(
 			if (data.chunk) {
 				onMessage(data.chunk);
 			} else if (data.complete) {
-				onComplete();
+				onDone();
 			} else if (data.error) {
-				onError(data.error);
+				if (onError) onError(data.error);
+			} else {
+				// If we can't parse JSON structure, treat the whole data as a chunk
+				onMessage(event.data);
 			}
 		} catch (e) {
 			// If we can't parse JSON, treat the whole data as a chunk
@@ -24,17 +25,16 @@ export function connectSSE(
 		}
 	};
 
-	eventSource.onerror = () => {
-		onError('Connection error');
+	eventSource.addEventListener('done', () => {
+		onDone();
 		eventSource.close();
-	};
+	});
 
-	eventSource.onopen = () => {
-		// Connection opened successfully
-	};
-
-	// Return cleanup function
-	return () => {
+	eventSource.addEventListener('error', (event: Event) => {
+		const msgEvent = event as MessageEvent;
+		if (onError) onError(msgEvent.data || 'Unknown error');
 		eventSource.close();
-	};
+	});
+
+	return () => eventSource.close();
 }

@@ -7,10 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"jlpt-api/internal/middleware"
-	"jlpt-api/internal/service"
-
 	"github.com/go-chi/chi/v5"
+	appmiddleware "github.com/jlpt-pwa/jlpt-api/internal/middleware"
+	"github.com/jlpt-pwa/jlpt-api/internal/service"
 	"github.com/open-spaced-repetition/go-fsrs/v3"
 )
 
@@ -19,6 +18,7 @@ type SRSHandler struct {
 }
 
 type SRSServiceInterface interface {
+	GetDueCards(ctx context.Context, userID string, limit int) ([]string, error)
 	GetDueItems(ctx context.Context, userID string, limit int) ([]service.ReviewableItem, error)
 	SubmitReview(ctx context.Context, userID, itemKey string, rating fsrs.Rating) (*service.ReviewableItem, error)
 	PreviewSchedule(ctx context.Context, userID, itemKey string) (*service.SchedulePreview, error)
@@ -34,7 +34,7 @@ type submitReviewRequest struct {
 }
 
 func (h *SRSHandler) SubmitReview(w http.ResponseWriter, r *http.Request) {
-	user, ok := middleware.GetUserFromContext(r.Context())
+	user, ok := appmiddleware.GetUserFromContext(r.Context())
 	if !ok {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
@@ -58,7 +58,7 @@ func (h *SRSHandler) SubmitReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.srsService.SubmitReview(r.Context(), user.ID, req.ItemKey, rating)
+	result, err := h.srsService.SubmitReview(r.Context(), user.UserID, req.ItemKey, rating)
 	if err != nil {
 		if strings.Contains(err.Error(), "card not found") {
 			http.Error(w, err.Error(), http.StatusNotFound)
@@ -73,7 +73,7 @@ func (h *SRSHandler) SubmitReview(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *SRSHandler) PreviewSchedule(w http.ResponseWriter, r *http.Request) {
-	user, ok := middleware.GetUserFromContext(r.Context())
+	user, ok := appmiddleware.GetUserFromContext(r.Context())
 	if !ok {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
@@ -85,7 +85,7 @@ func (h *SRSHandler) PreviewSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	preview, err := h.srsService.PreviewSchedule(r.Context(), user.ID, itemKey)
+	preview, err := h.srsService.PreviewSchedule(r.Context(), user.UserID, itemKey)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -95,8 +95,8 @@ func (h *SRSHandler) PreviewSchedule(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(preview)
 }
 
-func (h *SRSHandler) GetDueItems(w http.ResponseWriter, r *http.Request) {
-	user, ok := middleware.GetUserFromContext(r.Context())
+func (h *SRSHandler) GetDueCards(w http.ResponseWriter, r *http.Request) {
+	user, ok := appmiddleware.GetUserFromContext(r.Context())
 	if !ok {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
@@ -111,15 +111,30 @@ func (h *SRSHandler) GetDueItems(w http.ResponseWriter, r *http.Request) {
 		limit = 100
 	}
 
-	items, err := h.srsService.GetDueItems(r.Context(), user.ID, limit)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+	// Try GetDueItems first for enhanced data, fall back to GetDueCards
+	items, err := h.srsService.GetDueItems(r.Context(), user.UserID, limit)
+	if err != nil || len(items) == 0 {
+		// Fall back to basic GetDueCards
+		cards, err := h.srsService.GetDueCards(r.Context(), user.UserID, limit)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"due_cards": cards,
+			"count":     len(cards),
+			"items":     []interface{}{},
+		})
 		return
 	}
 
+	// Return enhanced items
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
-		"items": items,
-		"count": len(items),
+		"due_cards": items,
+		"count":     len(items),
+		"items":     items,
 	})
 }

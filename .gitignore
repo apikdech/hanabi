@@ -1,1 +1,7 @@
 .worktrees/
+*.exe
+*.dll
+*.so
+*.dylib
+jlpt-api/seed
+jlpt-api/api

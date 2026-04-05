@@ -6,8 +6,9 @@ import (
 	"net/http"
 	"strconv"
 
-	"jlpt-api/internal/db/generated"
-	"jlpt-api/internal/middleware"
+	generated "github.com/jlpt-pwa/jlpt-api/internal/db/generated"
+	appmiddleware "github.com/jlpt-pwa/jlpt-api/internal/middleware"
+	"github.com/jlpt-pwa/jlpt-api/internal/service"
 )
 
 type QuizHandler struct {
@@ -15,7 +16,8 @@ type QuizHandler struct {
 }
 
 type QuizServiceInterface interface {
-	SelectNextQuestion(ctx context.Context, userID string, level int, mode string) (*generated.Question, error)
+	GetNextQuestion(ctx context.Context, userID string, level int, mode string) (generated.Question, error)
+	SubmitAnswer(ctx context.Context, userID string, questionID string, chosenIdx int, timeTakenMs int) (*service.AnswerResult, error)
 }
 
 func NewQuizHandler(quizService QuizServiceInterface) *QuizHandler {
@@ -25,21 +27,21 @@ func NewQuizHandler(quizService QuizServiceInterface) *QuizHandler {
 }
 
 func (h *QuizHandler) GetNextQuestion(w http.ResponseWriter, r *http.Request) {
-	user, ok := middleware.GetUserFromContext(r.Context())
+	user, ok := appmiddleware.GetUserFromContext(r.Context())
 	if !ok {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 
 	levelStr := r.URL.Query().Get("level")
-	level, err := strconv.Atoi(levelStr)
-	if err != nil {
+	level, _ := strconv.Atoi(levelStr)
+	if level == 0 {
 		level = user.JlptLevel
 	}
 
 	mode := r.URL.Query().Get("mode")
 	if mode == "" {
-		mode = "sequential" // default
+		mode = "sequential"
 	}
 
 	// Validate mode
@@ -48,7 +50,7 @@ func (h *QuizHandler) GetNextQuestion(w http.ResponseWriter, r *http.Request) {
 		mode = "sequential"
 	}
 
-	question, err := h.quizService.SelectNextQuestion(r.Context(), user.ID, level, mode)
+	question, err := h.quizService.GetNextQuestion(r.Context(), user.UserID, level, mode)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -56,4 +58,33 @@ func (h *QuizHandler) GetNextQuestion(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(question)
+}
+
+type submitAnswerRequest struct {
+	QuestionID  string `json:"question_id"`
+	ChosenIdx   int    `json:"chosen_idx"`
+	TimeTakenMs int    `json:"time_taken_ms"`
+}
+
+func (h *QuizHandler) SubmitAnswer(w http.ResponseWriter, r *http.Request) {
+	user, ok := appmiddleware.GetUserFromContext(r.Context())
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	var req submitAnswerRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	result, err := h.quizService.SubmitAnswer(r.Context(), user.UserID, req.QuestionID, req.ChosenIdx, req.TimeTakenMs)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(result)
 }

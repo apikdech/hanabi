@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	appmiddleware "jlpt-api/internal/middleware"
-	"jlpt-api/redis"
+	appmiddleware "github.com/jlpt-pwa/jlpt-api/internal/middleware"
+	"github.com/redis/go-redis/v9"
 )
 
 // ProgressHandler handles progress and stats endpoints
@@ -84,7 +84,7 @@ func (h *ProgressHandler) GetWeakness(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Fetch weakness scores from Redis
-	key := fmt.Sprintf("weakness:%s:%d", user.ID, level)
+	key := fmt.Sprintf("weakness:%s:%d", user.UserID, level)
 	items, err := h.redis.ZRevRangeWithScores(r.Context(), key, 0, 9).Result()
 	if err != nil {
 		// Return empty if no data yet
