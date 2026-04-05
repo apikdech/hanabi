@@ -9,11 +9,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jlpt-pwa/jlpt-api/pkg/anyllm"
 	"github.com/redis/go-redis/v9"
 )
 
 type LLMService struct {
 	apiKey   string
+	provider anyllm.Provider
 	redis    *redis.Client
 	prompts  *PromptTemplates
 	cacheTTL time.Duration
@@ -61,6 +63,7 @@ type SentenceEvaluation struct {
 func NewLLMService(apiKey string, redis *redis.Client) *LLMService {
 	return &LLMService{
 		apiKey:   apiKey,
+		provider: anyllm.NewAnthropicProvider(apiKey),
 		redis:    redis,
 		prompts:  NewPrompts(),
 		cacheTTL: 7 * 24 * time.Hour,
@@ -199,23 +202,63 @@ func (s *LLMService) StreamSentenceEvaluation(
 	w http.ResponseWriter,
 	params SentenceParams,
 ) error {
-	_ = "You are a supportive JLPT tutor. Evaluate sentences fairly and encouragingly."
-	_ = s.prompts.EvaluateSentence(params)
+	systemPrompt := "You are a supportive JLPT tutor. Evaluate sentences fairly and encouragingly."
+	userPrompt := s.prompts.EvaluateSentence(params)
 
 	// No cache for evaluations (unique each time)
 
+	// Set SSE headers
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 
-	// For Phase 3, return a mock response for now
 	flusher := w.(http.Flusher)
-	mockResponse := `{"score":4,"is_grammatically_correct":true,"grammar_feedback":"Good usage of the grammar pattern","naturalness_feedback":"Sounds natural","corrected_sentence":null,"encouragement":"Great work practicing this pattern!"}`
 
-	fmt.Fprintf(w, "data: %s\n\n", mockResponse)
-	flusher.Flush()
+	// Build completion params
+	completionParams := anyllm.CompletionParams{
+		Model: "claude-sonnet-4-5-20251022",
+		Messages: []anyllm.Message{
+			{Role: anyllm.RoleSystem, Content: systemPrompt},
+			{Role: anyllm.RoleUser, Content: userPrompt},
+		},
+		MaxTokens:   300,
+		Temperature: 0.4,
+	}
 
+	// Call the LLM provider
+	chunks, errs, done := s.provider.CompletionStream(ctx, completionParams)
+
+	// Stream chunks to the response
+	var buf strings.Builder
+streamLoop:
+	for {
+		select {
+		case chunk, ok := <-chunks:
+			if !ok {
+				break streamLoop
+			}
+			buf.WriteString(chunk)
+			fmt.Fprintf(w, "data: %s\n\n", chunk)
+			flusher.Flush()
+
+		case err := <-errs:
+			if err != nil {
+				fmt.Fprintf(w, "event: error\ndata: %s\n\n", err.Error())
+				flusher.Flush()
+				return err
+			}
+
+		case <-done:
+			break streamLoop
+
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+
+	// Signal completion
 	fmt.Fprintf(w, "event: done\ndata: [DONE]\n\n")
 	flusher.Flush()
+
 	return nil
 }
