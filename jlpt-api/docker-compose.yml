@@ -1,4 +1,4 @@
-version: '3.8'
+version: "3.8"
 
 services:
   # JLPT API Application
@@ -52,7 +52,7 @@ services:
 
   # PostgreSQL Database
   postgres:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     container_name: jlpt-postgres
     environment:
       POSTGRES_USER: jlpt
