@@ -1,8 +1,8 @@
 import { browser } from '$app/environment';
 
-const API_BASE = 'http://localhost:8080/api/v1';
+export const API_BASE = 'http://localhost:8080/api/v1';
 
-function getToken(): string | null {
+export function getToken(): string | null {
 	if (!browser) return null;
 	return localStorage.getItem('access_token');
 }

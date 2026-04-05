@@ -2,9 +2,10 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { auth } from '$lib/stores/auth';
-	import { apiFetch } from '$lib/api/client';
+	import { apiFetch, API_BASE, getToken } from '$lib/api/client';
 	import SentenceInput from '$lib/components/dojo/SentenceInput.svelte';
 	import EvaluationResult from '$lib/components/dojo/EvaluationResult.svelte';
+	import type { Evaluation } from '$lib/components/dojo/EvaluationResult.svelte';
 
 	interface GrammarPrompt {
 		pattern: string;
@@ -15,7 +16,7 @@
 	let prompts: GrammarPrompt[] = $state([]);
 	let selectedPrompt: GrammarPrompt | null = $state(null);
 	let loading = $state(true);
-	let evaluation: any = $state(null);
+	let evaluation: Evaluation | null = $state(null);
 	let evaluating = $state(false);
 
 	onMount(async () => {
@@ -41,11 +42,12 @@
 		evaluation = null;
 
 		try {
-			const response = await fetch('http://localhost:8080/api/v1/dojo/evaluate', {
+			const token = getToken();
+			const response = await fetch(`${API_BASE}/dojo/evaluate`, {
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json',
-					'Authorization': `Bearer ${localStorage.getItem('access_token')}`
+					...(token && { 'Authorization': `Bearer ${token}` })
 				},
 				body: JSON.stringify({
 					grammar_pattern: selectedPrompt?.pattern,

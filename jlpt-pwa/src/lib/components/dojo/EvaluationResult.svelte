@@ -1,5 +1,5 @@
-<script lang="ts">
-	interface Evaluation {
+<script lang="ts" module>
+	export interface Evaluation {
 		score: number;
 		is_grammatically_correct: boolean;
 		grammar_feedback: string;
@@ -7,6 +7,9 @@
 		corrected_sentence: string | null;
 		encouragement: string;
 	}
+</script>
+
+<script lang="ts">
 
 	interface Props {
 		evaluation?: Evaluation | null;
