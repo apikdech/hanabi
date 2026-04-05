@@ -11,8 +11,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jlpt-pwa/jlpt-api/internal/config"
+	"github.com/jlpt-pwa/jlpt-api/internal/handler"
 	appmiddleware "github.com/jlpt-pwa/jlpt-api/internal/middleware"
+	"github.com/jlpt-pwa/jlpt-api/internal/service"
 )
 
 func main() {
@@ -21,12 +24,27 @@ func main() {
 		log.Fatalf("failed to load config: %v", err)
 	}
 
+	dbpool, err := pgxpool.New(context.Background(), cfg.DatabaseURL)
+	if err != nil {
+		log.Fatalf("failed to connect to db: %v", err)
+	}
+	defer dbpool.Close()
+
+	authService := service.NewAuthService(dbpool, cfg.JWTPrivateKey, cfg.JWTPublicKey)
+	authHandler := handler.NewAuthHandler(authService)
+
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Timeout(60 * time.Second))
 	r.Use(appmiddleware.CORS(cfg.CORSOrigin))
+	r.Route("/api/v1", func(r chi.Router) {
+		r.Route("/auth", func(r chi.Router) {
+			r.Post("/register", authHandler.Register)
+			r.Post("/login", authHandler.Login)
+		})
+	})
 
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ok"))
