@@ -10,12 +10,13 @@ import (
 )
 
 type QuizService struct {
-	db    *generated.Queries
-	redis *redis.Client
+	db         *generated.Queries
+	redis      *redis.Client
+	srsService *SRSService
 }
 
-func NewQuizService(db *generated.Queries, redis *redis.Client) *QuizService {
-	return &QuizService{db: db, redis: redis}
+func NewQuizService(db *generated.Queries, redis *redis.Client, srs *SRSService) *QuizService {
+	return &QuizService{db: db, redis: redis, srsService: srs}
 }
 
 func (s *QuizService) GetNextQuestion(ctx context.Context, userID string, level int, mode string) (generated.Question, error) {
@@ -61,6 +62,10 @@ func (s *QuizService) SubmitAnswer(ctx context.Context, userID string, questionI
 	}
 
 	s.updateWeaknessScore(ctx, userID, int(question.JlptLevel), questionID, isCorrect)
+
+	if s.srsService != nil {
+		s.srsService.OnAnswer(ctx, userID, questionID, isCorrect, timeTakenMs)
+	}
 
 	return &AnswerResult{
 		IsCorrect:     isCorrect,

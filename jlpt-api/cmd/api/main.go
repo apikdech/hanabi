@@ -40,7 +40,12 @@ func main() {
 	})
 
 	queries := db.New(dbpool)
-	quizService := service.NewQuizService(queries, redisClient)
+
+	// SRS Service (must be created before QuizService since QuizService depends on it)
+	srsService := service.NewSRSService(queries, redisClient)
+	srsHandler := handler.NewSRSHandler(srsService)
+
+	quizService := service.NewQuizService(queries, redisClient, srsService)
 	quizHandler := handler.NewQuizHandler(quizService)
 
 	llmService := service.NewLLMService(cfg.AnthropicAPIKey, redisClient)
@@ -65,6 +70,10 @@ func main() {
 		r.Route("/llm", func(r chi.Router) {
 			r.Use(appmiddleware.JWTAuth(cfg.JWTPrivateKey))
 			r.Get("/explain", llmHandler.ExplainAnswer)
+		})
+		r.Route("/srs", func(r chi.Router) {
+			r.Use(appmiddleware.JWTAuth(cfg.JWTPrivateKey))
+			r.Get("/due", srsHandler.GetDueCards)
 		})
 	})
 
