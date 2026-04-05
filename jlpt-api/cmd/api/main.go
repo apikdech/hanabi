@@ -61,6 +61,7 @@ func main() {
 	quizHandler := handler.NewQuizHandler(quizService)
 	wordsHandler := handler.NewWordsHandler(llmService)
 	planHandler := handler.NewPlanHandler(llmService)
+	progressHandler := handler.NewProgressHandler(redisClient)
 
 	// Setup router
 	r := chi.NewRouter()
@@ -97,6 +98,9 @@ func main() {
 			r.Use(appmiddleware.JWTAuth(cfg.JWTPrivateKey))
 			r.Post("/plan", planHandler.GeneratePlan)
 		})
+
+		// Progress routes
+		handler.RegisterProgressRoutes(r, progressHandler, cfg.JWTPrivateKey)
 	})
 
 	// Health check
