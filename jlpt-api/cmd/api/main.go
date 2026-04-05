@@ -12,6 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jlpt-pwa/jlpt-api/internal/config"
+	appmiddleware "github.com/jlpt-pwa/jlpt-api/internal/middleware"
 )
 
 func main() {
@@ -25,6 +26,7 @@ func main() {
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Timeout(60 * time.Second))
+	r.Use(appmiddleware.CORS("http://localhost:5173"))
 
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ok"))
