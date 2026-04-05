@@ -15,8 +15,8 @@ import (
 )
 
 type LLMService struct {
-	apiKey   string
 	provider anyllm.Provider
+	model    string
 	redis    *redis.Client
 	prompts  *PromptTemplates
 	cacheTTL time.Duration
@@ -61,14 +61,41 @@ type SentenceEvaluation struct {
 	Encouragement          string  `json:"encouragement"`
 }
 
-func NewLLMService(apiKey string, redis *redis.Client) *LLMService {
+// LLMConfig holds configuration for the LLM service
+type LLMConfig struct {
+	Provider string
+	Model    string
+	APIKey   string
+	BaseURL  string
+}
+
+// Helper functions for pointer conversion
+func intPtr(i int) *int {
+	return &i
+}
+
+func float64Ptr(f float64) *float64 {
+	return &f
+}
+
+func NewLLMService(cfg LLMConfig, redis *redis.Client) (*LLMService, error) {
+	provider, err := anyllm.NewProvider(anyllm.ProviderConfig{
+		Provider: cfg.Provider,
+		Model:    cfg.Model,
+		APIKey:   cfg.APIKey,
+		BaseURL:  cfg.BaseURL,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to create LLM provider: %w", err)
+	}
+
 	return &LLMService{
-		apiKey:   apiKey,
-		provider: anyllm.NewAnthropicProvider(apiKey),
+		provider: provider,
+		model:    cfg.Model,
 		redis:    redis,
 		prompts:  NewPrompts(),
 		cacheTTL: 7 * 24 * time.Hour,
-	}
+	}, nil
 }
 
 func (s *LLMService) buildCacheKey(feature, prompt string) string {
@@ -92,9 +119,17 @@ func (s *LLMService) streamCachedResponse(w http.ResponseWriter, cached string) 
 	return nil
 }
 
+// getModel returns the model to use, falling back to a default if not configured
+func (s *LLMService) getModel(defaultModel string) string {
+	if s.model != "" {
+		return s.model
+	}
+	return defaultModel
+}
+
 // StreamExplanation streams an answer explanation as Server-Sent Events (Phase 1)
 func (s *LLMService) StreamExplanation(ctx context.Context, w http.ResponseWriter, params ExplainParams) error {
-	_ = s.prompts.ExplainerSystemPrompt()
+	systemPrompt := s.prompts.ExplainerSystemPrompt()
 	userPrompt := s.prompts.ExplainAnswer(params)
 	cacheKey := s.buildCacheKey("explainer", userPrompt)
 
@@ -108,26 +143,62 @@ func (s *LLMService) StreamExplanation(ctx context.Context, w http.ResponseWrite
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 
-	// For Phase 1, simulate streaming with a simple response
-	// In production, this would call Anthropic API
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		return fmt.Errorf("response writer does not support flushing")
 	}
-	response := "This is a placeholder explanation. The student chose incorrectly because this grammar pattern requires は as the topic marker, not が which marks the subject."
 
-	chunks := strings.Split(response, " ")
-	var buf strings.Builder
-	for _, chunk := range chunks {
-		buf.WriteString(chunk + " ")
-		fmt.Fprintf(w, "data: %s\n\n", chunk+" ")
-		flusher.Flush()
-		time.Sleep(50 * time.Millisecond) // Simulate streaming delay
+	// Build completion params
+	completionParams := anyllm.CompletionParams{
+		Model: s.getModel("claude-sonnet-4-20250514"),
+		Messages: []anyllm.Message{
+			{Role: anyllm.RoleSystem, Content: systemPrompt},
+			{Role: anyllm.RoleUser, Content: userPrompt},
+		},
+		MaxTokens:   intPtr(500),
+		Temperature: float64Ptr(0.7),
 	}
 
+	// Call the LLM provider
+	chunks, errs := s.provider.CompletionStream(ctx, completionParams)
+
+	// Stream chunks to the response
+	var buf strings.Builder
+streamLoop:
+	for {
+		select {
+		case chunk, ok := <-chunks:
+			if !ok {
+				break streamLoop
+			}
+			// Extract text from chunk
+			if len(chunk.Choices) > 0 {
+				text := chunk.Choices[0].Delta.Content
+				if text != "" {
+					buf.WriteString(text)
+					fmt.Fprintf(w, "data: %s\n\n", text)
+					flusher.Flush()
+				}
+			}
+
+		case err := <-errs:
+			if err != nil {
+				fmt.Fprintf(w, "event: error\ndata: %s\n\n", err.Error())
+				flusher.Flush()
+				return err
+			}
+			break streamLoop
+
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+
+	// Signal completion
 	fmt.Fprintf(w, "event: done\ndata: [DONE]\n\n")
 	flusher.Flush()
 
+	// Cache the response
 	s.redis.Set(ctx, cacheKey, buf.String(), s.cacheTTL)
 	return nil
 }
@@ -139,6 +210,7 @@ func (s *LLMService) StreamWordAnalysis(
 	word string,
 	level int,
 ) error {
+	systemPrompt := "You are a Japanese language expert. Provide detailed word analysis in JSON format."
 	userPrompt := s.prompts.WordAnalysis(word, level)
 
 	cacheKey := s.buildCacheKey("word_dive", userPrompt)
@@ -153,21 +225,63 @@ func (s *LLMService) StreamWordAnalysis(
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 
-	// For Phase 2, return a mock response for now
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		return fmt.Errorf("response writer does not support flushing")
 	}
-	mockResponse := fmt.Sprintf(`{"word":"%s","reading":"placeholder","meaning":"placeholder meaning","nuance":"placeholder nuance","synonyms":[],"antonyms":[],"examples":[],"common_mistakes":"none","jlpt_note":"N%d level"}`, word, level)
 
-	fmt.Fprintf(w, "data: %s\n\n", mockResponse)
-	flusher.Flush()
+	// Build completion params
+	completionParams := anyllm.CompletionParams{
+		Model: s.getModel("claude-sonnet-4-20250514"),
+		Messages: []anyllm.Message{
+			{Role: anyllm.RoleSystem, Content: systemPrompt},
+			{Role: anyllm.RoleUser, Content: userPrompt},
+		},
+		MaxTokens:   intPtr(800),
+		Temperature: float64Ptr(0.5),
+	}
 
+	// Call the LLM provider
+	chunks, errs := s.provider.CompletionStream(ctx, completionParams)
+
+	// Stream chunks to the response
+	var buf strings.Builder
+streamLoop:
+	for {
+		select {
+		case chunk, ok := <-chunks:
+			if !ok {
+				break streamLoop
+			}
+			// Extract text from chunk
+			if len(chunk.Choices) > 0 {
+				text := chunk.Choices[0].Delta.Content
+				if text != "" {
+					buf.WriteString(text)
+					fmt.Fprintf(w, "data: %s\n\n", text)
+					flusher.Flush()
+				}
+			}
+
+		case err := <-errs:
+			if err != nil {
+				fmt.Fprintf(w, "event: error\ndata: %s\n\n", err.Error())
+				flusher.Flush()
+				return err
+			}
+			break streamLoop
+
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+
+	// Signal completion
 	fmt.Fprintf(w, "event: done\ndata: [DONE]\n\n")
 	flusher.Flush()
 
 	// Cache the response
-	s.redis.Set(ctx, cacheKey, mockResponse, s.cacheTTL)
+	s.redis.Set(ctx, cacheKey, buf.String(), s.cacheTTL)
 	return nil
 }
 
@@ -177,6 +291,7 @@ func (s *LLMService) StreamStudyPlan(
 	w http.ResponseWriter,
 	params PlanParams,
 ) error {
+	systemPrompt := "You are a JLPT study plan expert. Generate structured study plans in JSON format."
 	userPrompt := s.prompts.GenerateStudyPlan(params)
 
 	cacheKey := s.buildCacheKey("study_plan", userPrompt)
@@ -191,21 +306,63 @@ func (s *LLMService) StreamStudyPlan(
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 
-	// For Phase 2, return a mock response for now
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		return fmt.Errorf("response writer does not support flushing")
 	}
-	mockResponse := `{"overview":"Study plan overview","weekly_themes":[],"exam_week_strategy":"Review all materials"}`
 
-	fmt.Fprintf(w, "data: %s\n\n", mockResponse)
-	flusher.Flush()
+	// Build completion params
+	completionParams := anyllm.CompletionParams{
+		Model: s.getModel("claude-sonnet-4-20250514"),
+		Messages: []anyllm.Message{
+			{Role: anyllm.RoleSystem, Content: systemPrompt},
+			{Role: anyllm.RoleUser, Content: userPrompt},
+		},
+		MaxTokens:   intPtr(1000),
+		Temperature: float64Ptr(0.7),
+	}
 
+	// Call the LLM provider
+	chunks, errs := s.provider.CompletionStream(ctx, completionParams)
+
+	// Stream chunks to the response
+	var buf strings.Builder
+streamLoop:
+	for {
+		select {
+		case chunk, ok := <-chunks:
+			if !ok {
+				break streamLoop
+			}
+			// Extract text from chunk
+			if len(chunk.Choices) > 0 {
+				text := chunk.Choices[0].Delta.Content
+				if text != "" {
+					buf.WriteString(text)
+					fmt.Fprintf(w, "data: %s\n\n", text)
+					flusher.Flush()
+				}
+			}
+
+		case err := <-errs:
+			if err != nil {
+				fmt.Fprintf(w, "event: error\ndata: %s\n\n", err.Error())
+				flusher.Flush()
+				return err
+			}
+			break streamLoop
+
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+
+	// Signal completion
 	fmt.Fprintf(w, "event: done\ndata: [DONE]\n\n")
 	flusher.Flush()
 
 	// Cache for 7 days if non-empty
-	s.redis.Set(ctx, cacheKey, mockResponse, 7*24*time.Hour)
+	s.redis.Set(ctx, cacheKey, buf.String(), 7*24*time.Hour)
 	return nil
 }
 
@@ -215,7 +372,7 @@ func (s *LLMService) StreamSentenceEvaluation(
 	w http.ResponseWriter,
 	params SentenceParams,
 ) error {
-	systemPrompt := "You are a supportive JLPT tutor. Evaluate sentences fairly and encouragingly."
+	systemPrompt := "You are a supportive JLPT tutor. Evaluate sentences fairly and encouragingly. Return JSON format."
 	userPrompt := s.prompts.EvaluateSentence(params)
 
 	// No cache for evaluations (unique each time)
@@ -232,17 +389,17 @@ func (s *LLMService) StreamSentenceEvaluation(
 
 	// Build completion params
 	completionParams := anyllm.CompletionParams{
-		Model: "claude-sonnet-4-5-20251022",
+		Model: s.getModel("claude-sonnet-4-20250514"),
 		Messages: []anyllm.Message{
 			{Role: anyllm.RoleSystem, Content: systemPrompt},
 			{Role: anyllm.RoleUser, Content: userPrompt},
 		},
-		MaxTokens:   300,
-		Temperature: 0.4,
+		MaxTokens:   intPtr(500),
+		Temperature: float64Ptr(0.4),
 	}
 
 	// Call the LLM provider
-	chunks, errs, done := s.provider.CompletionStream(ctx, completionParams)
+	chunks, errs := s.provider.CompletionStream(ctx, completionParams)
 
 	// Stream chunks to the response
 	var buf strings.Builder
@@ -253,9 +410,15 @@ streamLoop:
 			if !ok {
 				break streamLoop
 			}
-			buf.WriteString(chunk)
-			fmt.Fprintf(w, "data: %s\n\n", chunk)
-			flusher.Flush()
+			// Extract text from chunk
+			if len(chunk.Choices) > 0 {
+				text := chunk.Choices[0].Delta.Content
+				if text != "" {
+					buf.WriteString(text)
+					fmt.Fprintf(w, "data: %s\n\n", text)
+					flusher.Flush()
+				}
+			}
 
 		case err := <-errs:
 			if err != nil {
@@ -263,8 +426,6 @@ streamLoop:
 				flusher.Flush()
 				return err
 			}
-
-		case <-done:
 			break streamLoop
 
 		case <-ctx.Done():
@@ -330,7 +491,7 @@ func (s *LLMService) GenerateListeningScript(
 	ctx context.Context,
 	params ListeningParams,
 ) (*ListeningScript, error) {
-	systemPrompt := "You are an expert JLPT listening exercise creator. Generate realistic dialogues with natural Japanese."
+	systemPrompt := "You are an expert JLPT listening exercise creator. Generate realistic dialogues with natural Japanese. Return JSON format."
 	userPrompt := s.prompts.GenerateListeningScript(params)
 
 	cacheKey := s.buildCacheKey("listening", userPrompt)
@@ -344,20 +505,22 @@ func (s *LLMService) GenerateListeningScript(
 	}
 
 	// Non-streaming for batch generation
-	resp, err := s.provider.Completion(ctx, anyllm.CompletionParams{
-		Model: "gpt-4o-mini", // Cheaper model for generation
+	completionParams := anyllm.CompletionParams{
+		Model: s.getModel("gpt-4o-mini"),
 		Messages: []anyllm.Message{
 			{Role: anyllm.RoleSystem, Content: systemPrompt},
 			{Role: anyllm.RoleUser, Content: userPrompt},
 		},
-		MaxTokens:   800,
-		Temperature: 0.7,
-	})
+		MaxTokens:   intPtr(1000),
+		Temperature: float64Ptr(0.7),
+	}
+
+	resp, err := s.provider.Completion(ctx, completionParams)
 	if err != nil {
 		return nil, err
 	}
 
-	content := resp.Choices[0].Message.Content
+	content := resp.Choices[0].Message.ContentString()
 
 	// Parse JSON
 	var script ListeningScript

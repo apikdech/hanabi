@@ -49,7 +49,21 @@ func main() {
 	quizService := service.NewQuizService(queries, redisClient, srsService)
 	quizHandler := handler.NewQuizHandler(quizService)
 
-	llmService := service.NewLLMService(cfg.AnthropicAPIKey, redisClient)
+	// Use legacy ANTHROPIC_API_KEY as fallback for LLM_API_KEY
+	llmAPIKey := cfg.LLMAPIKey
+	if llmAPIKey == "" {
+		llmAPIKey = cfg.AnthropicAPIKey
+	}
+
+	llmService, err := service.NewLLMService(service.LLMConfig{
+		Provider: cfg.LLMProvider,
+		Model:    cfg.LLMModel,
+		APIKey:   llmAPIKey,
+		BaseURL:  cfg.LLMBaseURL,
+	}, redisClient)
+	if err != nil {
+		log.Fatalf("failed to create LLM service: %v", err)
+	}
 	llmHandler := handler.NewLLMHandler(llmService)
 	wordsHandler := handler.NewWordsHandler(llmService)
 	planHandler := handler.NewPlanHandler(llmService)

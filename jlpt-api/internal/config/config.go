@@ -17,6 +17,11 @@ type Config struct {
 	CORSOrigin      string
 	AnthropicAPIKey string
 	VoicevoxBaseURL string
+	// LLM Configuration
+	LLMProvider string
+	LLMModel    string
+	LLMAPIKey   string
+	LLMBaseURL  string
 }
 
 func Load() (*Config, error) {
@@ -47,6 +52,11 @@ func Load() (*Config, error) {
 		CORSOrigin:      getEnv("CORS_ORIGIN", "http://localhost:5173"),
 		AnthropicAPIKey: getEnv("ANTHROPIC_API_KEY", ""),
 		VoicevoxBaseURL: getEnv("VOICEVOX_BASE_URL", "http://localhost:50021"),
+		// LLM Configuration
+		LLMProvider: getEnv("LLM_PROVIDER", "anthropic"),
+		LLMModel:    getEnv("LLM_MODEL", ""),
+		LLMAPIKey:   getEnv("LLM_API_KEY", ""),
+		LLMBaseURL:  getEnv("LLM_BASE_URL", ""),
 	}, nil
 }
 

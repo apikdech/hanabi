@@ -1,0 +1,63 @@
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Docker
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Environment files (except .env.example which can be copied)
+.env
+.env.local
+.env.*.local
+
+# Documentation
+README.md
+CHANGELOG.md
+LICENSE
+*.md
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test files
+*_test.go
+**/testdata/
+
+# Build artifacts (these are built in container)
+bin/
+dist/
+jlpt-api
+
+# Temporary files
+*.tmp
+*.temp
+*.log
+/tmp/
+
+# Dependencies (downloaded in container)
+vendor/
+
+# Audio storage (generated at runtime)
+audio/
+*.mp3
+*.wav
+*.ogg
+
+# Database migrations (applied separately if needed)
+# Uncomment if you don't want migrations in the image
+# internal/db/migrations/
+
+# Seed data (applied separately)
+cmd/seed/
+data/

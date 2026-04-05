@@ -1,0 +1,101 @@
+version: '3.8'
+
+services:
+  # JLPT API Application
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: jlpt-api
+    ports:
+      - "8080:8080"
+    environment:
+      # Server Configuration
+      - PORT=8080
+      - LOG_LEVEL=info
+      # Database (using Docker service name)
+      - DATABASE_URL=postgres://jlpt:jlpt_password@postgres:5432/jlpt_api?sslmode=disable
+      # Redis (using Docker service name)
+      - REDIS_URL=redis:6379
+      # JWT Keys (REQUIRED - set these in .env file)
+      - JWT_PRIVATE_KEY=${JWT_PRIVATE_KEY}
+      - JWT_PUBLIC_KEY=${JWT_PUBLIC_KEY}
+      # CORS Configuration
+      - CORS_ORIGIN=${CORS_ORIGIN:-http://localhost:5173}
+      # LLM Configuration (Optional - for AI features)
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - LLM_PROVIDER=${LLM_PROVIDER:-anthropic}
+      - LLM_API_KEY=${LLM_API_KEY}
+      - LLM_MODEL=${LLM_MODEL}
+      - LLM_BASE_URL=${LLM_BASE_URL}
+      # TTS Configuration (Optional)
+      - VOICEVOX_BASE_URL=${VOICEVOX_BASE_URL:-http://voicevox:50021}
+      # Audio Storage
+      - AUDIO_STORAGE_DIR=/tmp/jlpt-audio
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # No volumes needed for stateless API, but audio storage can be persisted if needed
+    # volumes:
+    #   - audio_data:/tmp/jlpt-audio
+    restart: unless-stopped
+    # Note: Healthcheck disabled for distroless image (no curl/wget)
+    # Use external monitoring or check /health endpoint manually
+    # healthcheck:
+    #   test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/health"]
+    #   interval: 30s
+    #   timeout: 3s
+    #   retries: 3
+    #   start_period: 10s
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: jlpt-postgres
+    environment:
+      POSTGRES_USER: jlpt
+      POSTGRES_PASSWORD: jlpt_password
+      POSTGRES_DB: jlpt_api
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jlpt -d jlpt_api"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: jlpt-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # VOICEVOX Text-to-Speech (Optional)
+  # Uncomment to enable TTS features
+  # voicevox:
+  #   image: voicevox/voicevox-engine:cpu-latest
+  #   container_name: jlpt-voicevox
+  #   ports:
+  #     - "50021:50021"
+  #   environment:
+  #     - VOICEVOX_ENGINE_CPU_MODE=1
+  #   restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  # audio_data:
