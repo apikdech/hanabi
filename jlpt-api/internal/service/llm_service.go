@@ -48,6 +48,16 @@ type Example struct {
 	Level string `json:"level"`
 }
 
+// SentenceEvaluation holds the result of evaluating a Japanese sentence (Phase 3)
+type SentenceEvaluation struct {
+	Score                  int     `json:"score"`
+	IsGrammaticallyCorrect bool    `json:"is_grammatically_correct"`
+	GrammarFeedback        string  `json:"grammar_feedback"`
+	NaturalnessFeedback    string  `json:"naturalness_feedback"`
+	CorrectedSentence      *string `json:"corrected_sentence"`
+	Encouragement          string  `json:"encouragement"`
+}
+
 func NewLLMService(apiKey string, redis *redis.Client) *LLMService {
 	return &LLMService{
 		apiKey:   apiKey,
@@ -180,5 +190,32 @@ func (s *LLMService) StreamStudyPlan(
 
 	// Cache for 7 days if non-empty
 	s.redis.Set(ctx, cacheKey, mockResponse, 7*24*time.Hour)
+	return nil
+}
+
+// StreamSentenceEvaluation streams a sentence evaluation as Server-Sent Events (Phase 3)
+func (s *LLMService) StreamSentenceEvaluation(
+	ctx context.Context,
+	w http.ResponseWriter,
+	params SentenceParams,
+) error {
+	_ = "You are a supportive JLPT tutor. Evaluate sentences fairly and encouragingly."
+	_ = s.prompts.EvaluateSentence(params)
+
+	// No cache for evaluations (unique each time)
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+
+	// For Phase 3, return a mock response for now
+	flusher := w.(http.Flusher)
+	mockResponse := `{"score":4,"is_grammatically_correct":true,"grammar_feedback":"Good usage of the grammar pattern","naturalness_feedback":"Sounds natural","corrected_sentence":null,"encouragement":"Great work practicing this pattern!"}`
+
+	fmt.Fprintf(w, "data: %s\n\n", mockResponse)
+	flusher.Flush()
+
+	fmt.Fprintf(w, "event: done\ndata: [DONE]\n\n")
+	flusher.Flush()
 	return nil
 }

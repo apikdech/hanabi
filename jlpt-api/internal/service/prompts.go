@@ -75,6 +75,32 @@ type PlanParams struct {
 	DailyMinutes int
 }
 
+// SentenceParams holds parameters for evaluating a Japanese sentence (Phase 3)
+type SentenceParams struct {
+	Level          int
+	GrammarPattern string
+	UserSentence   string
+}
+
+// EvaluateSentence generates a prompt for evaluating a student's Japanese sentence
+func (p *PromptTemplates) EvaluateSentence(params SentenceParams) string {
+	return fmt.Sprintf(`A JLPT N%d student wrote this sentence to practice the grammar pattern "%s":
+
+Student wrote: 「%s」
+
+Evaluate the sentence and return JSON:
+{
+  "score": 1-5,
+  "is_grammatically_correct": true/false,
+  "grammar_feedback": "specific grammar feedback",
+  "naturalness_feedback": "how native speakers would say it",
+  "corrected_sentence": "corrected Japanese if needed, else null",
+  "encouragement": "1 encouraging sentence"
+}
+Return only valid JSON.`,
+		params.Level, params.GrammarPattern, params.UserSentence)
+}
+
 // GenerateStudyPlan generates a prompt for creating a JLPT study plan (Phase 2)
 func (p *PromptTemplates) GenerateStudyPlan(params PlanParams) string {
 	daysUntil := int(params.ExamDate.Sub(time.Now()).Hours() / 24)

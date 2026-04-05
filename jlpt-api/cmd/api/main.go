@@ -53,6 +53,7 @@ func main() {
 	wordsHandler := handler.NewWordsHandler(llmService)
 	planHandler := handler.NewPlanHandler(llmService)
 	progressHandler := handler.NewProgressHandler(redisClient)
+	dojoHandler := handler.NewDojoHandler(llmService)
 
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
@@ -98,6 +99,13 @@ func main() {
 
 		// Progress routes (Phase 2)
 		handler.RegisterProgressRoutes(r, progressHandler, cfg.JWTPrivateKey)
+
+		// Dojo routes (Phase 3)
+		r.Route("/dojo", func(r chi.Router) {
+			r.Use(appmiddleware.JWTAuth(cfg.JWTPrivateKey))
+			r.Get("/prompts", dojoHandler.GetGrammarPrompts)
+			r.Post("/evaluate", dojoHandler.EvaluateSentence)
+		})
 	})
 
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
