@@ -1,0 +1,61 @@
+jlpt_level,pattern,meaning_en,explanation,example_jp,example_en,notes
+2,〜がち,tend to / prone to,Tendency toward negative things,年を取ると、忘れがちになる。,When you get old you tend to forget.,Only for negative tendencies
+2,〜っぽい,-ish / quite / tendency,Characteristic or tendency,子供っぽい行動,Childish behavior,Can be negative
+2,〜気味,slightly / -ish,Slight condition,風邪気味で、今日は休みます。,I'm feeling slightly sick so I'll rest today.,For temporary conditions
+2,〜げ,appearing / seeming,Appearance of emotion,悲しげな顔,sad-looking face,Emotional appearance only
+2,〜がたい,hard to / difficult to,Difficult to do,信じがたい話,a hard-to-believe story,Expresses difficulty
+2,〜にくい,hard to / difficult to,Difficult to do (physical),このペンは書きにくい。,This pen is hard to write with.,Physical difficulty
+2,〜やすい,easy to / prone to,Easy to do (physical),このボタンは外れやすい。,This button comes off easily.,Physical tendency
+2,〜かねない,might / there is a risk,Potential negative outcome,うそをつくと、信用を失いかねない。,If you lie you might lose trust.,Risk/worry
+2,〜かねる,cannot / having difficulty,Unable to do (polite),承知しかねます。,I cannot accept that.,Polite refusal
+2,〜ずにはいられない,cannot help but,Emotional compulsion,彼の話を聞いて、笑わずにはいられなかった。,Hearing his story I couldn't help but laugh.,Emotional inability to stop
+2,〜ないことには,unless / without,Required condition for something,お金がないことには、旅行に行けない。,Without money I can't go on a trip.,Cannot proceed without
+2,〜べき,should / ought to,Obligation or moral duty,約束は守るべきだ。,You should keep your promises.,Strong obligation
+2,〜ものだ,it is natural / the way things are,General truth or advice,年を取ると、忘れ物が多くなるものだ。,It's natural to forget more as you age.,Expresses general truth
+2,〜反面,on the other hand / while,Contrasting aspects,この車は速い反面、ガソリンを食う。,This car is fast but uses a lot of gas.,Shows contrast/opposite
+2,〜一方,on the other hand / while continuing,Contrasting or continuous aspect,彼は働く一方、勉強もしている。,He works while also studying.,Shows contrast or continuation
+2,〜た末に,after all / finally,Result after effort/time,考えた末に、結婚することにした。,After thinking it over I decided to get married.,Result after process
+2,〜たきり,ever since / and that's the last,Since then (and not again),彼は去年帰ったきり、来ていない。,He went back last year and hasn't come since.,No further action since
+2,〜が最後,once/if happens then...,Irreversible condition,彼に話したが最後、みんなに知られる。,Once you tell him everyone will know.,Point of no return
+2,〜たら最後,once/if happens then...,Same as が最後,金を出したら最後、なくなってしまった。,Once I gave money it was all gone.,Point of no return variant
+2,〜に至るまで,even to / up to,Range/extent indication,子供に至るまで、みんな参加した。,Everyone participated even the children.,Extent/range
+2,〜に至って,finally / at last,Result after long process,研究に至って、やっと成功した。,After much research I finally succeeded.,Long process result
+2,〜次第,as soon as / depends on,Immediately after or depending on,着き次第、電話します。,I'll call as soon as I arrive.,Sequential action
+2,〜たところ,just finished doing,Just completed action,家に帰ったところだ。,I just got home.,Recent completion
+2,〜ているところ,in the middle of doing,Currently in progress,今、食事をしているところです。,I'm in the middle of eating right now.,Current state
+2,〜るところ,about to do,Just about to start,今から出かけるところです。,I'm about to leave now.,Immediate future
+2,〜かのようだ,as if / like something,Metaphorical/simulated,彼は知らないかのように振る舞った。,He acted as if he didn't know.,Simulation/hypothesis
+2,〜ばかりに,simply because / only because,Negative consequence,安いと思ったばかりに、損をした。,Just because I thought it was cheap I lost money.,Regretful outcome
+2,〜ものか,definitely not / no way,Strong denial/anger,私が謝るものか。,There's no way I'll apologize.,Strong negative
+2,〜ものの,although / but,Concession,勉強したものの、試験に落ちた。,Although I studied I failed the exam.,Acknowledged but result different
+2,〜くせに,even though / and yet,Complaint about contradiction,知らないくせに、知っているふりをする。,Pretending to know despite not knowing.,Complaint/judgment
+2,〜からといって,just because / doesn't mean,Logical limitation,安いからといって、質が悪いわけではない。,Just because it's cheap doesn't mean quality is bad.,Logical limitation
+2,〜からには / からは,now that / since,Strong commitment,始めたからには、最後までやる。,Now that I've started I'll see it through to the end.,Determination
+2,〜ないことはない,not that it isn't possible / possible,Soft possibility,行けないことはないが、忙しい。,It's not that I can't go but I'm busy.,Softened statement
+2,〜ないものでもない,not impossible / might be possible,Soft possibility,できないものでもない。,It's not that I can't do it.,Softened negative
+2,〜ないかぎり,as long as / unless,Condition for something,努力しないかぎり、成功しない。,Unless you work hard you won't succeed.,Necessary condition
+2,〜に違いない,must be / no doubt,Strong deduction,彼は知っているに違いない。,He must know.,Confident assumption
+2,〜に相違ない,without a doubt / definitely,Formal certainty,彼が犯人に相違ない。,He is without a doubt the culprit.,Formal certainty
+2,〜きらいがある,tendency toward negative,Negative tendency,彼は人の話を聞かないきらいがある。,He has a tendency not to listen to others.,Negative tendency pattern
+2,〜につけ / につけては,whenever / every time,Repeated action on occasion,泣く子を見るにつけ、心が痛む。,Whenever I see a crying child my heart aches.,Emotional reaction to occasion
+2,〜て以来,ever since,Continuous state since event,日本に来て以来、ずっと東京に住んでいる。,Ever since coming to Japan I've lived in Tokyo.,Continues to present
+2,〜に反して,contrary to / against,Unexpected opposite result,予想に反して、試験に合格した。,Contrary to expectations I passed the exam.,Opposite of expectation
+2,〜に即して,in accordance with,Compliance with standard,法律に即して処理する。,Handle it in accordance with the law.,Following rules/norms
+2,〜に応じて,according to / in response to,Proportional response,収入に応じて税金を支払う。,Pay taxes according to income.,Responsive/proportional
+2,〜に伴って,along with / as,Accompanying change,年を取るに伴って、体力が衰える。,As you age your physical strength declines.,Accompanying phenomenon
+2,〜に基づいて,based on,Foundation/source,事実に基づいて報告する。,Report based on facts.,Source/foundation
+2,〜にわたって,over / throughout,Spatial/temporal extent,一年にわたって調査した。,Investigated over the course of a year.,Extended period/range
+2,〜をはじめ,beginning with / including,Representative example,社長をはじめ、全員が参加した。,Everyone participated including the president.,Starting with representative
+2,〜をめぐって,concerning / regarding,Issue/topic focus,環境問題をめぐって議論した。,We discussed environmental issues.,Focus on issue
+2,〜をこめて,with / filled with,Emotional inclusion,愛をこめて手紙を書いた。,I wrote the letter filled with love.,Emotional content
+2,〜を通じて / を通して,through / throughout,Method or duration,一年を通じて忙しい。,Busy throughout the year.,Duration or means
+2,〜を問わず,regardless of / whether,Without discrimination,年齢を問わず、誰でも参加できる。,Anyone can participate regardless of age.,Inclusive condition
+2,〜を禁じえない,cannot suppress,Emotional inability,涙を禁じえない。,Cannot hold back tears.,Strong emotion expression
+2,〜を余儀なくされる,forced to / compelled,Compulsion by circumstances,雨で試合中止を余儀なくされた。,Rain forced us to cancel the match.,Forced by situation
+2,〜を皮切りに,starting with / as a beginning,Starting point,東京を皮切りに、全国で公演する。,Starting with Tokyo we'll perform nationwide.,Series beginning
+2,〜なりに,in one's own way,Personal style/method,彼なりに努力している。,He's trying in his own way.,Individual approach
+2,〜といったら,when it comes to / speaking of,Topic introduction/exaggeration,彼の頑固といったら、話にならない。,When it comes to his stubbornness there's no talking to him.,Emphasis/exaggeration
+2,〜たら〜たで,if...then...,Double condition situation,行ったら行ったで、文句を言う。,If he goes he complains; if not he complains too.,Either way result
+2,〜なしに / なしで,without doing,Omission of action,準備なしに始めた。,Started without preparation.,Absence of action
+2,〜ざるを得ない,cannot avoid / have to,Compelled to do,やむを得ざるを得ない。,Have no choice but to do.,Cannot avoid pattern
+2,〜でなくてなんだろう,if not...then what,Emphatic confirmation,これが努力でなくてなんだろう。,If this isn't effort then what is?,Rhetorical emphasis
